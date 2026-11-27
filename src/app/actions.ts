@@ -348,6 +348,8 @@ export async function saveEventAction(_prev: EventFormState, fd: FormData): Prom
     if (poster) event.poster = poster;
     const routeImg = await uploadImage(fd, "routeFile");
     if (routeImg && event.route) event.route.image = routeImg;
+    const bibBg = await uploadImage(fd, "bibFile");
+    if (bibBg && event.bibDesign) event.bibDesign.bg = bibBg;
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Gagal upload gambar." };
   }

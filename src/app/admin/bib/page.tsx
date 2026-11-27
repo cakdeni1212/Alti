@@ -4,11 +4,12 @@ import { requireAdmin } from "@/lib/auth";
 import { getEventBySlug } from "@/lib/events";
 import { db } from "@/lib/db";
 import { BibQr } from "@/components/BibQr";
+import { BibCard } from "@/components/BibCard";
 import { PrintButton } from "./PrintButton";
 
 export const dynamic = "force-dynamic";
 
-/** Halaman cetak BIB + QR untuk semua peserta lunas */
+/** Halaman cetak BIB berwarna (A5, 2 per kertas A4) untuk semua peserta lunas */
 export default async function BibPrintPage({ searchParams }: PageProps<"/admin/bib">) {
   await requireAdmin();
   const { event: slug } = await searchParams;
@@ -19,29 +20,58 @@ export default async function BibPrintPage({ searchParams }: PageProps<"/admin/b
     .sort((a, b) => a.bib!.localeCompare(b.bib!));
 
   return (
-    <div className="min-h-screen bg-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4 print:hidden">
-        <Link href={`/admin/hasil?event=${event.slug}`} className="text-sm text-ink/60 hover:text-ink">← Kembali</Link>
-        <div className="text-sm text-ink/60">{rows.length} BIB · {event.title}</div>
-        <PrintButton />
+    <div className="min-h-screen bg-sand-2 print:bg-white">
+      <style>{`
+        @page { size: A4 portrait; margin: 0 }
+        @media print {
+          .bib-sheet { width: 210mm; height: 297mm; padding: 6mm 8mm; display: flex; flex-direction: column; justify-content: space-between; break-after: page; }
+          .bib-sheet:last-child { break-after: auto; }
+          .bib-slot { width: 194mm; }
+        }
+      `}</style>
+      <div className="sticky top-0 z-10 border-b border-ink/10 bg-white/90 backdrop-blur print:hidden">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <Link href={`/admin/hasil?event=${event.slug}`} className="text-sm text-ink/60 hover:text-ink">← Kembali</Link>
+          <div className="text-sm text-ink/60">
+            {rows.length} BIB · {event.title} ·{" "}
+            <Link href={`/admin/event/${event.slug}`} className="font-semibold text-ember hover:underline">Ubah desain</Link>
+          </div>
+          <PrintButton />
+        </div>
+        <p className="mx-auto max-w-5xl px-5 pb-3 text-xs text-ink/50">
+          Saat mencetak: pilih kertas A4, skala 100%, dan aktifkan <b>Background graphics / Grafis latar</b> agar warna ikut tercetak. Potong jadi 2 (ukuran A5).
+        </p>
       </div>
+
       {rows.length === 0 ? (
         <p className="p-10 text-center text-ink/60">Belum ada peserta lunas yang punya BIB.</p>
       ) : (
-        <div className="mx-auto grid max-w-5xl grid-cols-2 gap-4 px-5 pb-10 print:max-w-none print:gap-0 print:px-0">
-          {rows.map((r) => (
-            <div key={r.code} className="flex break-inside-avoid items-center justify-between gap-4 rounded-xl border-2 border-ink p-5 print:rounded-none print:border">
-              <div className="min-w-0">
-                <div className="text-[10px] font-semibold uppercase tracking-widest text-ink/60">{event.title}</div>
-                <div className="font-display text-7xl font-extrabold leading-none">{r.bib}</div>
-                <div className="mt-1 truncate text-lg font-semibold uppercase">{r.bib_name || r.full_name}</div>
-                <div className="text-xs text-ink/60">{event.categories.find((c) => c.id === r.category_id)?.name}</div>
-              </div>
-              <BibQr bib={r.bib!} size={120} />
+        <div className="mx-auto max-w-5xl px-5 py-6 print:max-w-none print:p-0">
+          {chunk(rows, 2).map((pair, i) => (
+            <div key={i} className="bib-sheet mb-6 grid gap-6 md:grid-cols-2 print:mb-0 print:gap-0">
+              {pair.map((r) => (
+                <div key={r.code} className="bib-slot">
+                  <BibCard
+                    bib={r.bib!}
+                    name={r.bib_name || r.full_name.split(" ")[0]}
+                    category={event.categories.find((c) => c.id === r.category_id)?.name ?? ""}
+                    eventTitle={event.title}
+                    design={event.bibDesign}
+                    qr={<BibQr bib={r.bib!} fluid />}
+                    className="shadow-lg print:rounded-none print:shadow-none"
+                  />
+                </div>
+              ))}
             </div>
           ))}
         </div>
       )}
     </div>
   );
+}
+
+function chunk<T>(arr: T[], n: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
+  return out;
 }

@@ -227,16 +227,16 @@ export function Scanner({ slug, title, prefix, points, categories, roster }: Pro
   const pointLabel = points.find((p) => p.id === point)?.label ?? point;
 
   return (
-    <div className="min-h-screen bg-ink text-white">
-      <header className="sticky top-0 z-10 border-b border-white/10 bg-ink/95 px-4 py-3 backdrop-blur">
+    <div className="min-h-screen bg-white text-ink">
+      <header className="sticky top-0 z-10 border-b border-ink/10 bg-white/95 px-4 py-3 backdrop-blur">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="truncate text-xs text-white/60">{title}</div>
+            <div className="truncate text-xs text-ink/55">{title}</div>
             <div className="font-display text-2xl font-bold leading-tight">Scan · {pointLabel}</div>
           </div>
           <div className="text-right text-xs">
             <div className={`chip ${online ? "bg-emerald-400 text-emerald-950" : "bg-amber-300 text-amber-950"}`}>{online ? "Online" : "Offline"}</div>
-            <div className="mt-1 text-white/60">{pendingCount > 0 ? `${pendingCount} belum terkirim` : "Semua terkirim ✓"}</div>
+            <div className="mt-1 text-ink/55">{pendingCount > 0 ? `${pendingCount} belum terkirim` : "Semua terkirim ✓"}</div>
           </div>
         </div>
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
@@ -244,7 +244,7 @@ export function Scanner({ slug, title, prefix, points, categories, roster }: Pro
             <button
               key={p.id}
               onClick={() => { setPoint(p.id); localStorage.setItem(`${qKey}_point`, p.id); }}
-              className={`chip shrink-0 px-3 py-2 text-sm ${point === p.id ? "bg-ember text-white" : "bg-white/10 text-white/75"}`}
+              className={`chip shrink-0 px-3 py-2 text-sm ${point === p.id ? "bg-ember text-white" : "bg-sand text-ink/70 ring-1 ring-ink/10"}`}
             >
               {p.label}
             </button>
@@ -254,17 +254,17 @@ export function Scanner({ slug, title, prefix, points, categories, roster }: Pro
 
       <main className="mx-auto max-w-md space-y-4 p-4">
         {point === "start" && (
-          <section className="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
+          <section className="rounded-2xl bg-sand p-4 ring-1 ring-ink/10">
             <div className="text-sm font-semibold">Gun start (start massal)</div>
-            <p className="mt-1 text-xs text-white/60">
+            <p className="mt-1 text-xs text-ink/60">
               Tekan tepat saat lomba dimulai. Semua peserta otomatis memakai waktu ini sebagai waktu start. Scan di start hanya perlu untuk peserta yang start terlambat.
             </p>
-            {gun && <p className="mt-2 text-sm text-emerald-300">Terakhir: {clock(gun.time_ms)}</p>}
+            {gun && <p className="mt-2 text-sm font-medium text-emerald-700">Terakhir: {clock(gun.time_ms)}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               <button onClick={() => gunStart("*")} className="btn bg-emerald-500 text-emerald-950 hover:bg-emerald-400">🔫 Gun start {categories.length > 1 ? "semua" : ""}</button>
               {categories.length > 1 &&
                 categories.map((c) => (
-                  <button key={c.id} onClick={() => gunStart(c.id)} className="btn-ghost-light py-2 text-xs">{c.name}</button>
+                  <button key={c.id} onClick={() => gunStart(c.id)} className="btn-ghost py-2 text-xs">{c.name}</button>
                 ))}
             </div>
           </section>
@@ -278,18 +278,18 @@ export function Scanner({ slug, title, prefix, points, categories, roster }: Pro
           </div>
         )}
 
-        <section className="overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
+        <section className={`overflow-hidden rounded-2xl ${camOn ? "bg-black" : "border-2 border-dashed border-ink/15 bg-sand/60"}`}>
           {camOn ? (
             <div className="relative">
               <video ref={videoRef} playsInline muted className="aspect-[4/3] w-full object-cover" />
               <div className="pointer-events-none absolute inset-8 rounded-2xl border-4 border-white/70" />
-              <button onClick={() => setCamOn(false)} className="absolute right-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs">Matikan kamera</button>
+              <button onClick={() => setCamOn(false)} className="absolute right-3 top-3 rounded-full bg-black/60 px-3 py-1 text-xs text-white">Matikan kamera</button>
             </div>
           ) : (
-            <button onClick={() => { setCamError(""); setCamOn(true); }} className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 text-white/80">
+            <button onClick={() => { setCamError(""); setCamOn(true); }} className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 text-ink/75">
               <span className="text-5xl">📷</span>
               <span className="font-semibold">Nyalakan kamera untuk scan QR</span>
-              {camError && <span className="px-6 text-center text-xs text-amber-300">{camError}</span>}
+              {camError && <span className="px-6 text-center text-xs text-amber-700">{camError}</span>}
             </button>
           )}
           <canvas ref={canvasRef} className="hidden" />
@@ -308,7 +308,7 @@ export function Scanner({ slug, title, prefix, points, categories, roster }: Pro
             onChange={(e) => setManual(e.target.value)}
             inputMode="numeric"
             placeholder={`Ketik BIB, mis. ${prefix}001 atau 1`}
-            className="input flex-1 border-white/15 bg-white/10 text-lg text-white placeholder:text-white/40"
+            className="input flex-1 text-lg"
           />
           <button className="btn-primary px-6">Catat</button>
         </form>
@@ -316,20 +316,20 @@ export function Scanner({ slug, title, prefix, points, categories, roster }: Pro
         <section>
           <div className="mb-2 flex items-center justify-between text-sm">
             <span className="font-semibold">Tercatat di {pointLabel}: {new Set(here.map((r) => r.bib)).size} peserta</span>
-            <span className="text-white/50">{device}</span>
+            <span className="text-ink/45">{device}</span>
           </div>
-          <ul className="divide-y divide-white/10 rounded-2xl bg-white/5 ring-1 ring-white/10">
-            {here.length === 0 && <li className="p-4 text-center text-sm text-white/50">Belum ada catatan.</li>}
+          <ul className="divide-y divide-ink/5 rounded-2xl bg-white ring-1 ring-ink/10">
+            {here.length === 0 && <li className="p-4 text-center text-sm text-ink/50">Belum ada catatan.</li>}
             {[...here].reverse().slice(0, 100).map((r) => (
               <li key={r.client_id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                 <span className="font-display w-16 text-xl font-bold">{r.bib}</span>
-                <span className="min-w-0 flex-1 truncate text-white/80">{byBib.get(r.bib)?.name ?? <span className="text-amber-300">tidak terdaftar</span>}</span>
-                <span className="font-mono text-xs text-white/60">{clock(r.time_ms)}</span>
+                <span className="min-w-0 flex-1 truncate text-ink/80">{byBib.get(r.bib)?.name ?? <span className="text-amber-700">tidak terdaftar</span>}</span>
+                <span className="font-mono text-xs text-ink/55">{clock(r.time_ms)}</span>
                 <span title={r.error ?? (r.synced ? "Terkirim" : "Menunggu sinyal")}>{r.error ? "⚠️" : r.synced ? "✓" : "⏳"}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-white/45">
+          <p className="mt-3 text-xs text-ink/45">
             Data tersimpan di HP ini dan otomatis terkirim saat ada sinyal. Jangan hapus data browser sebelum semua ✓.
           </p>
         </section>

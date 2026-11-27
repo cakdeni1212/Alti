@@ -95,6 +95,17 @@ export function showField(e: Pick<EventItem, "form">, f: OptionalField) {
   return !e.form?.hidden?.includes(f);
 }
 
+export type BibTheme = "kaldera" | "malam" | "terang" | "custom";
+export type BibDesign = {
+  theme: BibTheme;
+  /** Gambar background (untuk tema "custom") — rasio 20:14 disarankan */
+  bg?: string;
+  /** Warna teks di atas background custom */
+  text?: "light" | "dark";
+  /** Teks kecil di bawah, mis. sponsor / tagline */
+  footer?: string;
+};
+
 export type EventItem = {
   slug: string;
   title: string;
@@ -117,6 +128,8 @@ export type EventItem = {
   faq: { q: string; a: string }[];
   /** Huruf depan nomor BIB, mis. "B" → B001 */
   bibPrefix?: string;
+  /** Desain kartu BIB (cetak & halaman peserta) */
+  bibDesign?: BibDesign;
   /** Pengaturan timing: PIN panitia scan & daftar checkpoint */
   timing?: {
     pin?: string;

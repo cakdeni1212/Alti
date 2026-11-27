@@ -18,9 +18,9 @@ export default async function TimingPage({ params }: PageProps<"/timing/[slug]">
 
   if (!(await canTime(event))) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-ink px-5">
+      <div className="flex min-h-screen items-center justify-center bg-sand px-5">
         <div className="w-full max-w-sm">
-          <div className="mb-6 flex justify-center"><Logo light size="lg" /></div>
+          <div className="mb-6 flex justify-center"><Logo size="lg" /></div>
           <div className="card p-6">
             <p className="eyebrow">Petugas timing</p>
             <h1 className="mt-1 text-3xl font-bold leading-tight">{event.title}</h1>

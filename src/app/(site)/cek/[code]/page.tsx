@@ -9,6 +9,7 @@ import { Steps } from "@/components/Steps";
 import { UploadProof } from "./UploadProof";
 import { CopyButton } from "./CopyButton";
 import { BibQr } from "@/components/BibQr";
+import { BibCard } from "@/components/BibCard";
 
 export const metadata: Metadata = { title: "Status Pendaftaran", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -74,19 +75,22 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
       )}
 
       {reg.status === "paid" && reg.bib && (
-        <div className="card mt-6 overflow-hidden">
-          <div className="grid items-center gap-6 p-6 sm:grid-cols-[1fr_auto]">
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-ink/55">Nomor BIB kamu</div>
-              <div className="font-display text-7xl font-extrabold leading-none text-ember">{reg.bib}</div>
-              <p className="mt-3 text-sm text-ink/65">
-                Simpan / screenshot QR code ini. Panitia akan men-scan QR di start, checkpoint, dan finish untuk mencatat waktumu.
-              </p>
-            </div>
-            <div className="justify-self-center rounded-2xl border border-ink/10 bg-white p-3">
-              <BibQr bib={reg.bib} size={176} />
-            </div>
+        <div className="card mt-6 p-6">
+          <div className="text-xs font-semibold uppercase tracking-wider text-ink/55">Nomor BIB kamu</div>
+          <div className="mt-3">
+            <BibCard
+              bib={reg.bib}
+              name={reg.bib_name || reg.full_name.split(" ")[0]}
+              category={cat?.name ?? ""}
+              eventTitle={event?.title ?? ""}
+              design={event?.bibDesign}
+              qr={<BibQr bib={reg.bib} fluid />}
+              className="shadow-lg"
+            />
           </div>
+          <p className="mt-4 text-sm text-ink/65">
+            Simpan / screenshot BIB ini. Panitia akan men-scan QR code di start, checkpoint, dan finish untuk mencatat waktumu.
+          </p>
         </div>
       )}
 

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { saveEventAction, type EventFormState } from "@/app/actions";
 import { optionalFields, type EventItem, type ExtraField, type OptionalField } from "@/content/site";
 import { shrinkImage } from "@/lib/shrink-image";
+import { BibCard } from "@/components/BibCard";
+import type { BibTheme } from "@/content/site";
 
 type Cat = {
   id: string;
@@ -76,6 +78,10 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     rundown: (event?.rundown ?? []).map((r) => `${r.time} | ${r.activity}`).join("\n"),
     rules: (event?.rules ?? []).join("\n"),
     bibPrefix: event?.bibPrefix ?? "",
+    bibTheme: (event?.bibDesign?.theme ?? "kaldera") as BibTheme,
+    bibBg: event?.bibDesign?.bg ?? "",
+    bibText: (event?.bibDesign?.text ?? "light") as "light" | "dark",
+    bibFooter: event?.bibDesign?.footer ?? "",
     timingPin: event?.timing?.pin ?? "",
     timingCps: (event?.timing?.checkpoints ?? []).map((c) => [c.name, c.km].filter(Boolean).join(" | ")).join("\n"),
     hasRoute: Boolean(event?.route),
@@ -97,6 +103,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     setExtra((p) => p.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [routeFile, setRouteFile] = useState<File | null>(null);
+  const [bibFile, setBibFile] = useState<File | null>(null);
   const [preparing, setPreparing] = useState(false);
 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
@@ -123,6 +130,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
       rules: splitLines(f.rules),
       faq,
       bibPrefix: f.bibPrefix,
+      bibDesign: { theme: f.bibTheme, bg: f.bibBg, text: f.bibText, footer: f.bibFooter },
       timing: {
         pin: f.timingPin,
         checkpoints: splitPipe(f.timingCps).map(([name, km]) => ({
@@ -149,6 +157,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     if (event) fd.set("originalSlug", event.slug);
     if (posterFile) fd.set("posterFile", await shrinkImage(posterFile, 1600));
     if (routeFile && f.hasRoute) fd.set("routeFile", await shrinkImage(routeFile, 2000));
+    if (bibFile && f.bibTheme === "custom") fd.set("bibFile", await shrinkImage(bibFile, 2400));
     setPreparing(false);
     startTransition(() => action(fd));
   }
@@ -415,6 +424,73 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
         )}
       </Section>
 
+      {/* DESAIN BIB */}
+      <Section title="Desain BIB">
+        <div className="grid gap-6 md:grid-cols-[1fr_minmax(0,340px)]">
+          <div className="space-y-4">
+            <div>
+              <span className="label">Tema</span>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {([
+                  ["kaldera", "Kaldera", "bg-kaldera"],
+                  ["malam", "Malam", "bg-ink"],
+                  ["terang", "Terang", "bg-white"],
+                  ["custom", "Desain sendiri", "bg-[repeating-linear-gradient(45deg,#ece6dc_0_8px,#fff_8px_16px)]"],
+                ] as const).map(([id, label, swatch]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => set("bibTheme", id)}
+                    className={`rounded-xl border-2 p-2 text-left text-sm font-medium transition ${f.bibTheme === id ? "border-ember" : "border-ink/10 hover:border-ink/25"}`}
+                  >
+                    <span className={`mb-1.5 block h-8 rounded-lg border border-ink/10 ${swatch}`} />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {f.bibTheme === "custom" && (
+              <>
+                <ImagePicker
+                  label="Background BIB"
+                  hint="Ukuran ideal 2000 × 1400 px (A5 mendatar). Sisakan area kosong di tengah untuk nomor & kanan untuk QR."
+                  current={f.bibBg}
+                  file={bibFile}
+                  onFile={setBibFile}
+                  onRemove={() => { set("bibBg", ""); setBibFile(null); }}
+                />
+                <Field label="Warna tulisan">
+                  <select className="input sm:w-60" value={f.bibText} onChange={(e) => set("bibText", e.target.value as "light" | "dark")}>
+                    <option value="light">Putih (untuk background gelap)</option>
+                    <option value="dark">Hitam (untuk background terang)</option>
+                  </select>
+                </Field>
+              </>
+            )}
+            <Field label="Teks bawah (opsional)" hint="mis. nama sponsor atau tagline event">
+              <input className="input" value={f.bibFooter} onChange={(e) => set("bibFooter", e.target.value)} placeholder="mis. Didukung oleh …" maxLength={60} />
+            </Field>
+          </div>
+          <div>
+            <span className="label">Pratinjau</span>
+            <BibCard
+              bib={`${(f.bibPrefix || f.title.trim()[0] || "A").toUpperCase()}001`}
+              name="NAMA PESERTA"
+              category={cats[0]?.name || "Kategori"}
+              eventTitle={f.title || "Nama Event"}
+              design={{
+                theme: f.bibTheme,
+                bg: bibFile ? URL.createObjectURL(bibFile) : f.bibBg,
+                text: f.bibText,
+                footer: f.bibFooter,
+              }}
+              qr={<QrPlaceholder />}
+            />
+            <p className="mt-2 text-xs text-ink/50">QR asli berisi nomor BIB tiap peserta.</p>
+          </div>
+        </div>
+      </Section>
+
       {/* RUNDOWN & KETENTUAN */}
       <Section title="Rundown & ketentuan">
         <Field label="Rundown" hint="Satu per baris, format: Jam | Kegiatan">
@@ -449,6 +525,24 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
         </div>
       </div>
     </form>
+  );
+}
+
+function QrPlaceholder() {
+  return (
+    <svg viewBox="0 0 21 21" shapeRendering="crispEdges" aria-hidden>
+      <rect width="21" height="21" fill="#fff" />
+      {[[0, 0], [14, 0], [0, 14]].map(([x, y]) => (
+        <g key={`${x}-${y}`}>
+          <rect x={x} y={y} width="7" height="7" fill="#0c0b1d" />
+          <rect x={x + 1} y={y + 1} width="5" height="5" fill="#fff" />
+          <rect x={x + 2} y={y + 2} width="3" height="3" fill="#0c0b1d" />
+        </g>
+      ))}
+      {[[9, 2], [10, 4], [8, 9], [12, 10], [9, 12], [15, 9], [17, 12], [11, 15], [14, 17], [18, 16], [16, 19], [10, 18]].map(([x, y]) => (
+        <rect key={`${x}-${y}`} x={x} y={y} width="2" height="2" fill="#0c0b1d" />
+      ))}
+    </svg>
   );
 }
 

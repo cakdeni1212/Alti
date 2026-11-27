@@ -20,6 +20,17 @@ const num = (v: unknown) => {
 const optNum = (v: unknown) => (v === "" || v === null || v === undefined ? undefined : num(v));
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
+function cleanBibDesign(v: unknown): EventItem["bibDesign"] {
+  const d = (v ?? {}) as Record<string, unknown>;
+  const theme = (["kaldera", "malam", "terang", "custom"] as const).find((t) => t === d.theme) ?? "kaldera";
+  return {
+    theme,
+    ...(theme === "custom" && txt(d.bg) ? { bg: txt(d.bg, 300) } : {}),
+    ...(d.text === "dark" ? { text: "dark" as const } : { text: "light" as const }),
+    ...(txt(d.footer) ? { footer: txt(d.footer, 60) } : {}),
+  };
+}
+
 /**
  * Validasi & rapikan data event dari form admin.
  * Mengembalikan event bersih atau daftar pesan error.
@@ -170,6 +181,7 @@ export function cleanEvent(raw: Record<string, unknown>): { event?: EventItem; e
     faq,
     form: { hidden, extra },
     ...(bibPrefix ? { bibPrefix } : {}),
+    bibDesign: cleanBibDesign(raw.bibDesign),
     timing: { ...(pin ? { pin } : {}), checkpoints: timingCps },
     ...(route ? { route } : {}),
   };
