@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# data uji coba lokal
+/.data
+
+# template env (tanpa nilai rahasia) boleh ikut
+!.env.example

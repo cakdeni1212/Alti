@@ -1,26 +1,94 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-ink: #0c0b1d;
+  --color-ink-2: #16142e;
+  --color-sand: #f6f3ee;
+  --color-sand-2: #ece6dc;
+  --color-ember: #e8392b;
+  --color-ember-dark: #c42a1e;
+  --color-dusk: #7b2ff2;
+  --color-night: #2b31d6;
+  --color-ok: #15803d;
+  --color-warn: #b45309;
+
+  --font-sans: var(--font-body);
+  --font-display: var(--font-heading);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-sand text-ink font-sans antialiased;
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-heading);
+    letter-spacing: 0.01em;
+  }
+  ::selection {
+    @apply bg-ember text-white;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility bg-kaldera {
+  background-image:
+    radial-gradient(120% 80% at 0% 0%, rgba(232, 57, 43, 0.95) 0%, transparent 55%),
+    radial-gradient(90% 90% at 100% 100%, rgba(43, 49, 214, 0.95) 0%, transparent 60%),
+    linear-gradient(135deg, #e8392b 0%, #7b2ff2 55%, #2b31d6 100%);
 }
+
+@utility text-kaldera {
+  background-image: linear-gradient(90deg, #e8392b, #7b2ff2 60%, #2b31d6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility contour {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='200' viewBox='0 0 600 200'%3E%3Cg fill='none' stroke='white' stroke-opacity='0.12' stroke-width='1.2'%3E%3Cpath d='M0 150 Q150 90 300 140 T600 120'/%3E%3Cpath d='M0 165 Q150 105 300 155 T600 135'/%3E%3Cpath d='M0 180 Q150 120 300 170 T600 150'/%3E%3Cpath d='M0 195 Q150 135 300 185 T600 165'/%3E%3C/g%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-position: bottom;
+    background-size: 600px 200px;
+  }
+}
+
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+@utility btn-primary {
+    @apply btn bg-ember text-white hover:bg-ember-dark;
+  }
+@utility btn-light {
+    @apply btn bg-white text-ink hover:bg-sand-2;
+  }
+@utility btn-ghost {
+    @apply btn border border-ink/15 text-ink hover:bg-ink/5;
+  }
+@utility btn-ghost-light {
+    @apply btn border border-white/30 text-white hover:bg-white/10;
+  }
+@utility card {
+    @apply rounded-2xl border border-ink/10 bg-white;
+  }
+@utility label {
+    @apply mb-1.5 block text-sm font-medium text-ink/80;
+  }
+@utility input {
+    @apply w-full rounded-xl border border-ink/15 bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-ink/35 focus:border-dusk focus:ring-2 focus:ring-dusk/20;
+  }
+@utility chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+  }
+@utility eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-ember;
+  }

@@ -1,0 +1,480 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { randomInt, randomUUID } from "crypto";
+import { eventStatus, getCategory, jerseySizes, bloodTypes, showField } from "@/content/site";
+import { getAllEvents, getEventBySlug } from "@/lib/events";
+import { cleanEvent, slugify } from "@/lib/event-input";
+import { assignAllBibs, assignBib } from "@/lib/bib";
+import { timingLogin } from "@/lib/timing-auth";
+import { db, type NewTiming, type RegStatus, type TimingPoint } from "@/lib/db";
+import { ageOn, normalizePhone } from "@/lib/format";
+import { checkPassword, endSession, requireAdmin, startSession } from "@/lib/auth";
+
+export type FormState = {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+  values?: Record<string, string>;
+  ok?: boolean;
+};
+
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function makeCode() {
+  let s = "";
+  for (let i = 0; i < 6; i++) s += CODE_CHARS[randomInt(CODE_CHARS.length)];
+  return `KB-${s}`;
+}
+
+const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
+
+/* ---------------- PENDAFTARAN ---------------- */
+
+export async function registerAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const values: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) if (typeof v === "string" && !k.startsWith("$")) values[k] = v;
+
+  const event = await getEventBySlug(str(fd, "event"));
+  if (!event || eventStatus(event) !== "open") return { error: "Pendaftaran event ini sudah ditutup.", values };
+  const cat = getCategory(event, str(fd, "category"));
+  if (!cat) return { error: "Kategori tidak valid.", values };
+
+  const f = {
+    full_name: str(fd, "full_name"),
+    bib_name: str(fd, "bib_name").toUpperCase(),
+    gender: str(fd, "gender"),
+    birth_date: str(fd, "birth_date"),
+    email: str(fd, "email").toLowerCase(),
+    phone: normalizePhone(str(fd, "phone")),
+    city: str(fd, "city"),
+    community: str(fd, "community"),
+    jersey_size: str(fd, "jersey_size"),
+    blood_type: str(fd, "blood_type"),
+    medical_notes: str(fd, "medical_notes"),
+    emergency_name: str(fd, "emergency_name"),
+    emergency_phone: normalizePhone(str(fd, "emergency_phone")),
+    emergency_relation: str(fd, "emergency_relation"),
+  };
+
+  const errs: Record<string, string> = {};
+  if (f.full_name.length < 3) errs.full_name = "Isi nama lengkap sesuai KTP.";
+  const show = (k: Parameters<typeof showField>[1]) => showField(event, k);
+  if (!show("bib_name")) f.bib_name = "";
+  if (!show("community")) f.community = "";
+  if (!show("jersey_size")) f.jersey_size = "";
+  if (!show("blood_type")) f.blood_type = "";
+  if (!show("medical_notes")) f.medical_notes = "";
+  if (!show("emergency")) {
+    f.emergency_name = "";
+    f.emergency_phone = "";
+    f.emergency_relation = "";
+  }
+  if (show("bib_name") && (!f.bib_name || f.bib_name.length > 12)) errs.bib_name = "Nama di BIB 1–12 karakter.";
+  if (f.gender !== "L" && f.gender !== "P") errs.gender = "Pilih jenis kelamin.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.birth_date)) errs.birth_date = "Isi tanggal lahir.";
+  else {
+    const refDate = event.date ? new Date(event.date + "T00:00:00") : new Date();
+    const age = ageOn(f.birth_date, refDate);
+    if (age < 0 || age > 100) errs.birth_date = "Tanggal lahir tidak valid.";
+    else if (cat.minAge !== undefined && age < cat.minAge)
+      errs.birth_date = `Usia minimal peserta ${cat.name} adalah ${cat.minAge} tahun (usiamu ${age}).`;
+    else if (cat.maxAge !== undefined && age > cat.maxAge)
+      errs.birth_date = `Usia maksimal peserta ${cat.name} adalah ${cat.maxAge} tahun (usiamu ${age}).`;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) errs.email = "Email tidak valid.";
+  if (!/^62\d{8,13}$/.test(f.phone)) errs.phone = "Nomor WhatsApp tidak valid.";
+  if (!f.city) errs.city = "Isi kota asal.";
+  if (show("jersey_size") && !jerseySizes.includes(f.jersey_size)) errs.jersey_size = "Pilih ukuran jersey.";
+  if (show("blood_type") && !bloodTypes.includes(f.blood_type)) errs.blood_type = "Pilih golongan darah.";
+  if (show("emergency")) {
+    if (!f.emergency_name) errs.emergency_name = "Isi nama kontak darurat.";
+    if (!/^62\d{8,13}$/.test(f.emergency_phone)) errs.emergency_phone = "Nomor kontak darurat tidak valid.";
+    else if (f.emergency_phone === f.phone) errs.emergency_phone = "Kontak darurat harus nomor orang lain.";
+    if (!f.emergency_relation) errs.emergency_relation = "Isi hubungan (mis. istri, ayah, teman).";
+  }
+
+  // Pertanyaan tambahan khusus event
+  const answers: Record<string, string> = {};
+  for (const x of event.form?.extra ?? []) {
+    const key = `x_${x.id}`;
+    let val = str(fd, key).slice(0, x.type === "textarea" ? 2000 : 500);
+    if (!val) {
+      if (x.required) errs[key] = `${x.label} wajib diisi.`;
+      continue;
+    }
+    if (x.type === "url") {
+      if (!/^https?:\/\//i.test(val)) val = "https://" + val;
+      try {
+        const u = new URL(val);
+        if (!u.hostname.includes(".")) throw new Error();
+        val = u.toString();
+      } catch {
+        errs[key] = `${x.label}: link tidak valid. Contoh: https://www.strava.com/athletes/12345`;
+        continue;
+      }
+    }
+    if (x.type === "select" && !(x.options ?? []).includes(val)) {
+      errs[key] = `Pilih ${x.label.toLowerCase()}.`;
+      continue;
+    }
+    answers[x.id] = val;
+  }
+  if (fd.get("agree") !== "on") errs.agree = "Kamu harus menyetujui ketentuan peserta.";
+
+  if (Object.keys(errs).length) return { fieldErrors: errs, error: "Periksa kembali isian yang ditandai.", values };
+
+  if (await db.existsActive(event.slug, f.email, f.phone)) {
+    return {
+      error: "Email atau nomor WhatsApp ini sudah terdaftar di event ini. Cek status pendaftaranmu di menu Cek Pendaftaran.",
+      values,
+    };
+  }
+
+  const counts = await db.countActive(event.slug);
+  if ((counts[cat.id] ?? 0) >= cat.quota) return { error: `Maaf, kuota ${cat.name} sudah penuh.`, values };
+
+  const unique = cat.price > 0 ? randomInt(101, 999) : 0;
+  let code = "";
+  for (let i = 0; i < 5; i++) {
+    code = makeCode();
+    if (!(await db.getByCode(code))) break;
+  }
+
+  await db.create({
+    ...f,
+    gender: f.gender as "L" | "P",
+    answers,
+    code,
+    event_slug: event.slug,
+    category_id: cat.id,
+    price: cat.price,
+    unique_code: unique,
+    amount: cat.price + unique,
+  });
+
+  revalidatePath(`/event/${event.slug}`);
+  redirect(`/cek/${code}?baru=1`);
+}
+
+/* ---------------- CEK PENDAFTARAN ---------------- */
+
+export async function lookupAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const code = str(fd, "code").toUpperCase().replace(/\s/g, "");
+  const phone = normalizePhone(str(fd, "phone"));
+  const values = { code: str(fd, "code"), phone: str(fd, "phone") };
+  const full = code.startsWith("KB-") ? code : `KB-${code}`;
+  const reg = await db.getByCode(full);
+  if (!reg || reg.phone !== phone) {
+    return { error: "Data tidak ditemukan. Pastikan kode registrasi dan nomor WhatsApp sesuai saat mendaftar.", values };
+  }
+  redirect(`/cek/${reg.code}`);
+}
+
+/* ---------------- UPLOAD BUKTI ---------------- */
+
+const ALLOWED = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+
+export async function uploadProofAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const code = str(fd, "code");
+  const file = fd.get("proof");
+  const reg = await db.getByCode(code);
+  if (!reg) return { error: "Pendaftaran tidak ditemukan." };
+  if (reg.status === "paid") return { error: "Pembayaran sudah terverifikasi." };
+  if (!(file instanceof File) || file.size === 0) return { error: "Pilih file bukti transfer dulu." };
+  if (!ALLOWED.includes(file.type)) return { error: "Format harus JPG, PNG, WEBP, atau PDF." };
+  if (file.size > 5 * 1024 * 1024) return { error: "Ukuran file maksimal 5 MB." };
+
+  await db.saveProof(code, file);
+  revalidatePath(`/cek/${code}`);
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+/* ---------------- ADMIN ---------------- */
+
+export async function loginAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  if (!process.env.ADMIN_PASSWORD) return { error: "ADMIN_PASSWORD belum diset di file .env.local." };
+  if (!checkPassword(str(fd, "password"))) return { error: "Password salah." };
+  await startSession();
+  redirect("/admin");
+}
+
+export async function logoutAction() {
+  await endSession();
+  redirect("/admin/login");
+}
+
+export async function setStatusAction(fd: FormData) {
+  await requireAdmin();
+  const code = str(fd, "code");
+  const status = str(fd, "status") as RegStatus;
+  if (!["pending", "uploaded", "paid", "rejected"].includes(status)) throw new Error("Status tidak valid");
+  let note = str(fd, "note");
+  if (status === "rejected" && !note) note = "Bukti transfer tidak sesuai / nominal tidak cocok.";
+  await db.setStatus(code, status, note);
+  if (status === "paid") {
+    const reg = await db.getByCode(code);
+    const event = reg && (await getEventBySlug(reg.event_slug, true));
+    if (event) await assignBib(event, code);
+  }
+  revalidatePath("/admin");
+  revalidatePath(`/admin/${code}`);
+  revalidatePath(`/cek/${code}`);
+}
+
+/* ---------------- PENGATURAN (foto background) ---------------- */
+
+const IMG_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+export async function uploadHeroPhotoAction(fd: FormData): Promise<{ error?: string }> {
+  await requireAdmin();
+  const file = fd.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { error: "File kosong." };
+  if (!IMG_TYPES.includes(file.type)) return { error: `${file.name}: format harus JPG, PNG, atau WEBP.` };
+  if (file.size > 5 * 1024 * 1024) return { error: `${file.name}: ukuran maksimal 5 MB.` };
+  const name = await db.saveMedia(file);
+  const s = await db.getSettings();
+  s.hero.photos.push({ name, credit: str(fd, "credit").slice(0, 120), uploaded_at: new Date().toISOString() });
+  await db.saveSettings(s);
+  revalidatePath("/");
+  revalidatePath("/admin/pengaturan");
+  return {};
+}
+
+export async function deleteHeroPhotoAction(fd: FormData) {
+  await requireAdmin();
+  const name = str(fd, "name");
+  const s = await db.getSettings();
+  s.hero.photos = s.hero.photos.filter((p) => p.name !== name);
+  await db.saveSettings(s);
+  await db.deleteMedia(name);
+  revalidatePath("/");
+  revalidatePath("/admin/pengaturan");
+}
+
+export async function moveHeroPhotoAction(fd: FormData) {
+  await requireAdmin();
+  const name = str(fd, "name");
+  const dir = str(fd, "dir") === "up" ? -1 : 1;
+  const s = await db.getSettings();
+  const i = s.hero.photos.findIndex((p) => p.name === name);
+  const j = i + dir;
+  if (i >= 0 && j >= 0 && j < s.hero.photos.length) {
+    [s.hero.photos[i], s.hero.photos[j]] = [s.hero.photos[j], s.hero.photos[i]];
+    await db.saveSettings(s);
+  }
+  revalidatePath("/");
+  revalidatePath("/admin/pengaturan");
+}
+
+export async function saveHeroSettingsAction(fd: FormData) {
+  await requireAdmin();
+  const s = await db.getSettings();
+  const op = Number(fd.get("opacity"));
+  const iv = Number(fd.get("interval"));
+  if (Number.isFinite(op)) s.hero.opacity = Math.min(0.8, Math.max(0.05, op / 100));
+  if (Number.isFinite(iv)) s.hero.interval = Math.min(30, Math.max(3, Math.round(iv)));
+  await db.saveSettings(s);
+  revalidatePath("/");
+  revalidatePath("/admin/pengaturan");
+}
+
+/* ---------------- EVENT (admin) ---------------- */
+
+export type EventFormState = { error?: string; errors?: string[]; savedSlug?: string };
+
+function revalidateEvent(slug: string) {
+  revalidatePath("/");
+  revalidatePath("/event");
+  revalidatePath(`/event/${slug}`);
+  revalidatePath("/admin");
+  revalidatePath("/admin/event");
+}
+
+async function uploadImage(fd: FormData, key: string): Promise<string | undefined> {
+  const f = fd.get(key);
+  if (!(f instanceof File) || f.size === 0) return undefined;
+  if (!IMG_TYPES.includes(f.type)) throw new Error("Gambar harus JPG, PNG, atau WEBP.");
+  if (f.size > 5 * 1024 * 1024) throw new Error("Ukuran gambar maksimal 5 MB.");
+  return `/api/media/${await db.saveMedia(f)}`;
+}
+
+export async function saveEventAction(_prev: EventFormState, fd: FormData): Promise<EventFormState> {
+  await requireAdmin();
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(String(fd.get("data") ?? "{}"));
+  } catch {
+    return { error: "Data form rusak, coba muat ulang halaman." };
+  }
+
+  const all = await getAllEvents();
+  const originalSlug = str(fd, "originalSlug");
+  const existing = originalSlug ? all.find((e) => e.slug === originalSlug) : undefined;
+  if (originalSlug && !existing) return { error: "Event yang diedit tidak ditemukan." };
+
+  // Slug: tetap untuk event lama, dibuat dari judul untuk event baru
+  if (existing) raw.slug = existing.slug;
+  else {
+    let slug = slugify(String(raw.slug || raw.title || ""));
+    if (!slug) return { error: "Judul event wajib diisi." };
+    const base = slug;
+    for (let i = 2; all.some((e) => e.slug === slug); i++) slug = `${base}-${i}`;
+    raw.slug = slug;
+  }
+
+  const { event, errors } = cleanEvent(raw);
+  if (!event) return { error: "Periksa kembali isian event.", errors };
+  // pengaturan halaman hasil dikelola di Admin → Hasil
+  if (existing?.results) event.results = existing.results;
+  // BIB prefix tidak boleh diganti jika sudah ada BIB terbit
+  if (existing && (existing.bibPrefix ?? "") !== (event.bibPrefix ?? "")) {
+    const issued = (await db.list(existing.slug)).some((r) => r.bib);
+    if (issued) return { error: "Huruf depan BIB tidak bisa diganti karena BIB peserta sudah terbit." };
+  }
+
+  // Kategori yang sudah punya pendaftar tidak boleh dihapus
+  if (existing) {
+    const counts = await db.countActive(existing.slug);
+    const regs = await db.list(existing.slug);
+    const removed = existing.categories.filter((c) => !event.categories.some((n) => n.id === c.id));
+    const blocked = removed.filter((c) => (counts[c.id] ?? 0) > 0 || regs.some((r) => r.category_id === c.id));
+    if (blocked.length)
+      return { error: `Kategori "${blocked.map((c) => c.name).join(", ")}" sudah punya pendaftar dan tidak bisa dihapus.` };
+  }
+
+  try {
+    const poster = await uploadImage(fd, "posterFile");
+    if (poster) event.poster = poster;
+    const routeImg = await uploadImage(fd, "routeFile");
+    if (routeImg && event.route) event.route.image = routeImg;
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Gagal upload gambar." };
+  }
+
+  await db.saveEvent(event);
+  revalidateEvent(event.slug);
+  redirect(`/admin/event/${event.slug}?${existing ? "tersimpan" : "baru"}=1`);
+}
+
+export async function deleteEventAction(_prev: EventFormState, fd: FormData): Promise<EventFormState> {
+  await requireAdmin();
+  const slug = str(fd, "slug");
+  const regs = await db.list(slug);
+  if (regs.length > 0)
+    return {
+      error: `Event ini sudah punya ${regs.length} pendaftar, jadi tidak bisa dihapus. Sembunyikan saja dari website (hilangkan centang "Tampilkan di website").`,
+    };
+  await db.deleteEvent(slug);
+  revalidateEvent(slug);
+  redirect("/admin/event");
+}
+
+export async function togglePublishAction(fd: FormData) {
+  await requireAdmin();
+  const slug = str(fd, "slug");
+  const e = (await getAllEvents()).find((x) => x.slug === slug);
+  if (!e) return;
+  await db.saveEvent({ ...e, published: e.published === false });
+  revalidateEvent(slug);
+}
+
+/* ---------------- TIMING ---------------- */
+
+export async function timingLoginAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const event = await getEventBySlug(str(fd, "slug"), true);
+  if (!event) return { error: "Event tidak ditemukan." };
+  if (!event.timing?.pin) return { error: "PIN timing belum diatur admin untuk event ini." };
+  if (!(await timingLogin(event, str(fd, "pin")))) return { error: "PIN salah." };
+  redirect(`/timing/${event.slug}`);
+}
+
+/* ---------------- HASIL LOMBA (admin) ---------------- */
+
+/** "HH:MM" / "HH:MM:SS" pada tanggal event (WIB) → epoch ms */
+function wibToMs(date: string, time: string) {
+  const t = time.trim();
+  if (!/^\d{1,2}:\d{2}(:\d{2})?$/.test(t)) return NaN;
+  const [h, m, s = "0"] = t.split(":");
+  return Date.parse(`${date}T${h.padStart(2, "0")}:${m}:${s.padStart(2, "0")}+07:00`);
+}
+
+function eventDay(e: { date: string | null }) {
+  return e.date ?? new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+}
+
+function revalidateResults(slug: string) {
+  revalidatePath(`/event/${slug}/hasil`);
+  revalidatePath("/admin/hasil");
+}
+
+export async function assignBibsAction(fd: FormData) {
+  await requireAdmin();
+  const event = await getEventBySlug(str(fd, "slug"), true);
+  if (!event) return;
+  await assignAllBibs(event);
+  revalidatePath("/admin");
+  revalidateResults(event.slug);
+}
+
+export async function setResultsVisibilityAction(fd: FormData) {
+  await requireAdmin();
+  const event = await getEventBySlug(str(fd, "slug"), true);
+  if (!event) return;
+  const field = str(fd, "field");
+  const cur = event.results ?? { show: false, official: false };
+  const next = { ...cur, [field === "official" ? "official" : "show"]: str(fd, "value") === "1" };
+  await db.saveEvent({ ...event, results: next });
+  revalidateEvent(event.slug);
+  revalidateResults(event.slug);
+}
+
+export async function setGunAction(fd: FormData) {
+  await requireAdmin();
+  const event = await getEventBySlug(str(fd, "slug"), true);
+  if (!event) return;
+  const ms = wibToMs(eventDay(event), str(fd, "time"));
+  if (!Number.isFinite(ms)) return;
+  const cat = str(fd, "category") || "*";
+  await db.addTiming([
+    { event_slug: event.slug, bib: cat, point: "gun", time_ms: ms, source: "gun", device: "admin", client_id: `admin-${randomUUID()}` },
+  ]);
+  revalidateResults(event.slug);
+}
+
+export async function saveRunnerResultAction(fd: FormData) {
+  await requireAdmin();
+  const event = await getEventBySlug(str(fd, "slug"), true);
+  if (!event) return;
+  const bib = str(fd, "bib");
+  const code = str(fd, "code");
+  const day = eventDay(event);
+  const points = ["start", ...(event.timing?.checkpoints ?? []).map((c) => `cp:${c.id}`), "finish"];
+  const existing = (await db.listTiming(event.slug)).filter((r) => r.bib === bib);
+
+  const add: NewTiming[] = [];
+  for (const p of points) {
+    const raw = str(fd, `t_${p}`);
+    const orig = str(fd, `o_${p}`);
+    if (raw === orig) continue; // tidak diubah
+    if (!raw) {
+      // dikosongkan → hapus semua catatan titik ini
+      for (const r of existing.filter((x) => x.point === p)) await db.deleteTiming(r.id);
+      continue;
+    }
+    const ms = wibToMs(day, raw);
+    if (Number.isFinite(ms))
+      add.push({ event_slug: event.slug, bib, point: p as TimingPoint, time_ms: ms, source: "manual", device: "admin", client_id: `admin-${randomUUID()}` });
+  }
+  if (add.length) await db.addTiming(add);
+
+  const rs = str(fd, "race_status");
+  await db.setRaceStatus(code, rs === "DNF" || rs === "DNS" || rs === "DQ" ? rs : null);
+  revalidateResults(event.slug);
+}
+
+export async function deleteTimingAction(fd: FormData) {
+  await requireAdmin();
+  await db.deleteTiming(str(fd, "id"));
+  revalidateResults(str(fd, "slug"));
+}

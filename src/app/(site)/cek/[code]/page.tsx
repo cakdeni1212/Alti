@@ -1,0 +1,173 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getCategory, payment, site } from "@/content/site";
+import { getEventBySlug } from "@/lib/events";
+import { db, statusLabel, type RegStatus } from "@/lib/db";
+import { rupiah, tanggal, tanggalJam, waLink } from "@/lib/format";
+import { Steps } from "@/components/Steps";
+import { UploadProof } from "./UploadProof";
+import { CopyButton } from "./CopyButton";
+import { BibQr } from "@/components/BibQr";
+
+export const metadata: Metadata = { title: "Status Pendaftaran", robots: { index: false } };
+export const dynamic = "force-dynamic";
+
+const statusStyle: Record<RegStatus, string> = {
+  pending: "bg-amber-100 text-amber-900",
+  uploaded: "bg-sky-100 text-sky-900",
+  paid: "bg-emerald-100 text-emerald-900",
+  rejected: "bg-red-100 text-red-900",
+};
+
+export default async function StatusPage({ params, searchParams }: PageProps<"/cek/[code]">) {
+  const { code } = await params;
+  const { baru } = await searchParams;
+  const reg = await db.getByCode(decodeURIComponent(code).toUpperCase());
+  if (!reg) notFound();
+  const event = await getEventBySlug(reg.event_slug, true);
+  const cat = event && getCategory(event, reg.category_id);
+  const needsPayment = reg.status === "pending" || reg.status === "rejected";
+  const maskedPhone = reg.phone.slice(0, 4) + "••••" + reg.phone.slice(-3);
+
+  return (
+    <div className="mx-auto max-w-3xl px-5 py-10">
+      {baru && (
+        <div className="mb-6 rounded-2xl bg-emerald-50 p-5 ring-1 ring-emerald-200">
+          <p className="font-semibold text-emerald-900">Pendaftaran tersimpan! 🎉</p>
+          <p className="mt-1 text-sm text-emerald-800">
+            Simpan kode registrasi di bawah (screenshot halaman ini). Slot kamu aman setelah pembayaran diverifikasi panitia.
+          </p>
+        </div>
+      )}
+      <Steps current={reg.status === "paid" ? 4 : 3} />
+
+      <div className="card mt-6 overflow-hidden">
+        <div className="bg-kaldera contour flex flex-wrap items-end justify-between gap-4 p-6 text-white">
+          <div>
+            <div className="text-xs uppercase tracking-wider text-white/75">Kode registrasi</div>
+            <div className="mt-1 flex items-center gap-3">
+              <span className="font-mono text-3xl font-bold tracking-wider">{reg.code}</span>
+              <CopyButton text={reg.code} light />
+            </div>
+          </div>
+          <span className={`chip px-3 py-1.5 text-sm ${statusStyle[reg.status]}`}>{statusLabel[reg.status]}</span>
+        </div>
+        <dl className="grid gap-x-6 gap-y-3 p-6 text-sm sm:grid-cols-2">
+          <Item k="Nama" v={reg.full_name} />
+          {reg.bib_name && <Item k="Nama BIB" v={reg.bib_name} />}
+          <Item k="Event" v={event?.title ?? reg.event_slug} />
+          <Item k="Kategori" v={cat?.name ?? reg.category_id} />
+          {reg.jersey_size && <Item k="Jersey" v={reg.jersey_size} />}
+          <Item k="WhatsApp" v={maskedPhone} />
+          <Item k="Terdaftar" v={tanggalJam(reg.created_at)} />
+          {event && <Item k="Tanggal event" v={event.date ? tanggal(event.date) : event.dateLabel} />}
+        </dl>
+      </div>
+
+      {reg.status === "rejected" && reg.admin_note && (
+        <div className="mt-6 rounded-2xl bg-red-50 p-5 text-sm text-red-900 ring-1 ring-red-200">
+          <p className="font-semibold">Bukti transfer ditolak panitia</p>
+          <p className="mt-1">Catatan: {reg.admin_note}</p>
+          <p className="mt-1">Silakan upload ulang bukti yang benar.</p>
+        </div>
+      )}
+
+      {reg.status === "paid" && reg.bib && (
+        <div className="card mt-6 overflow-hidden">
+          <div className="grid items-center gap-6 p-6 sm:grid-cols-[1fr_auto]">
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-ink/55">Nomor BIB kamu</div>
+              <div className="font-display text-7xl font-extrabold leading-none text-ember">{reg.bib}</div>
+              <p className="mt-3 text-sm text-ink/65">
+                Simpan / screenshot QR code ini. Panitia akan men-scan QR di start, checkpoint, dan finish untuk mencatat waktumu.
+              </p>
+            </div>
+            <div className="justify-self-center rounded-2xl border border-ink/10 bg-white p-3">
+              <BibQr bib={reg.bib} size={176} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {reg.status === "paid" ? (
+        <div className="card mt-6 p-6">
+          <h2 className="text-3xl font-bold">Kamu resmi terdaftar ✅</h2>
+          <p className="mt-2 text-ink/70">
+            Pembayaran sudah diverifikasi{reg.verified_at ? ` pada ${tanggalJam(reg.verified_at)}` : ""}. Info pengambilan race pack dan
+            technical meeting akan dikabarkan via WhatsApp dan Instagram @{site.contact.instagram}.
+          </p>
+          {event && (
+            <p className="mt-4 text-sm text-ink/60">
+              Kumpul {event.gatherTime} di {event.meetingPoint}. Sampai jumpa di jalur!
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="mt-6 grid gap-5 md:grid-cols-2">
+          <div className="card p-6">
+            <h2 className="text-2xl font-bold">1. Transfer pembayaran</h2>
+            <div className="mt-4 rounded-xl bg-sand p-4">
+              <div className="text-xs text-ink/55">Total transfer</div>
+              <div className="flex items-center gap-3">
+                <span className="font-display text-4xl font-bold">{rupiah(reg.amount)}</span>
+                <CopyButton text={String(reg.amount)} />
+              </div>
+              {reg.unique_code > 0 && (
+                <div className="mt-1 text-xs text-ink/55">
+                  {rupiah(reg.price)} + kode unik <b className="text-ember">{reg.unique_code}</b>
+                </div>
+              )}
+            </div>
+            <dl className="mt-4 space-y-2 text-sm">
+              <div className="flex justify-between"><dt className="text-ink/55">Bank</dt><dd className="font-semibold">{payment.bankName}</dd></div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="shrink-0 text-ink/55">No. rekening</dt>
+                <dd className="flex items-center gap-2 whitespace-nowrap font-mono text-[13px] font-semibold">{payment.accountNumber}<CopyButton text={payment.accountNumber.replace(/\D/g, "")} /></dd>
+              </div>
+              <div className="flex justify-between"><dt className="text-ink/55">Atas nama</dt><dd className="font-semibold">{payment.accountName}</dd></div>
+            </dl>
+            {payment.qrisImage && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={payment.qrisImage} alt="QRIS pembayaran" className="mx-auto mt-4 w-48 rounded-lg" />
+            )}
+            <p className="mt-4 text-xs text-ink/55">{payment.note}</p>
+          </div>
+
+          <div className="card p-6">
+            <h2 className="text-2xl font-bold">2. Upload bukti transfer</h2>
+            {reg.status === "uploaded" && reg.proof_uploaded_at ? (
+              <div className="mt-4 rounded-xl bg-sky-50 p-4 text-sm text-sky-900">
+                Bukti diterima {tanggalJam(reg.proof_uploaded_at)}. Panitia akan memverifikasi maksimal 2×24 jam. Salah upload? Kirim ulang di bawah.
+              </div>
+            ) : (
+              <p className="mt-2 text-sm text-ink/60">Foto/screenshot bukti transfer (JPG, PNG, WEBP, atau PDF, maks. 5 MB).</p>
+            )}
+            {needsPayment || reg.status === "uploaded" ? <UploadProof code={reg.code} /> : null}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-4 text-sm">
+        <Link href="/cek" className="text-ink/60 hover:text-ink">← Cek kode lain</Link>
+        <a
+          href={waLink(site.contact.whatsapp, `Halo panitia, saya ${reg.full_name} (kode ${reg.code}) mau bertanya.`)}
+          target="_blank"
+          rel="noreferrer"
+          className="btn-ghost"
+        >
+          Hubungi panitia via WhatsApp
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function Item({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex justify-between gap-4 border-b border-ink/5 pb-2 sm:block sm:border-0 sm:pb-0">
+      <dt className="text-ink/55">{k}</dt>
+      <dd className="font-medium">{v}</dd>
+    </div>
+  );
+}
