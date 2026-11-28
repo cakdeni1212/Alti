@@ -117,4 +117,6 @@ export interface Store {
   /** Mengembalikan isi file bukti (untuk admin) */
   readProof(path: string): Promise<{ body: ArrayBuffer; contentType: string } | null>;
   setStatus(code: string, status: RegStatus, note?: string): Promise<void>;
+  /** Hapus pendaftaran beserta file bukti transfernya (permanen) */
+  deleteRegistration(code: string): Promise<void>;
 }

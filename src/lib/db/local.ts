@@ -261,4 +261,13 @@ export const localStore: Store = {
       row.verified_at = status === "paid" ? new Date().toISOString() : null;
       await writeAll(rows);
     }),
+
+  deleteRegistration: (code) =>
+    locked(async () => {
+      const rows = await readAll();
+      const row = rows.find((r) => r.code === code);
+      if (!row) return;
+      if (row.proof_path) await fs.rm(path.join(UPLOADS, path.basename(row.proof_path)), { force: true });
+      await writeAll(rows.filter((r) => r.code !== code));
+    }),
 };

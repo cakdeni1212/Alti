@@ -193,4 +193,15 @@ export const supabaseStore: Store = {
     if (note !== undefined) patch.admin_note = note;
     check(await sb().from(TABLE).update(patch).eq("code", code));
   },
+
+  async deleteRegistration(code) {
+    const row = await this.getByCode(code);
+    if (!row) return;
+    // hapus juga semua versi bukti transfer peserta ini di storage
+    const listed = await sb().storage.from(BUCKET).list(row.event_slug, { search: `${code}-`, limit: 100 });
+    const files = (listed.data ?? []).map((f) => `${row.event_slug}/${f.name}`);
+    if (row.proof_path && !files.includes(row.proof_path)) files.push(row.proof_path);
+    if (files.length) await sb().storage.from(BUCKET).remove(files);
+    check(await sb().from(TABLE).delete().eq("code", code));
+  },
 };

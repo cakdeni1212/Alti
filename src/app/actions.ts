@@ -222,6 +222,29 @@ export async function setStatusAction(fd: FormData) {
   revalidatePath(`/cek/${code}`);
 }
 
+export async function deleteRegistrationAction(_prev: { error?: string }, fd: FormData): Promise<{ error?: string }> {
+  await requireAdmin();
+  const code = str(fd, "code");
+  if (str(fd, "confirm") !== "HAPUS") return { error: 'Ketik HAPUS untuk konfirmasi.' };
+  const reg = await db.getByCode(code);
+  if (!reg) return { error: "Peserta tidak ditemukan (mungkin sudah dihapus)." };
+  try {
+    // catatan waktu (scan start/checkpoint/finish) milik BIB ini ikut dihapus
+    if (reg.bib) {
+      const recs = (await db.listTiming(reg.event_slug)).filter((t) => t.bib === reg.bib && t.source !== "gun");
+      for (const t of recs) await db.deleteTiming(t.id);
+    }
+    await db.deleteRegistration(code);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Gagal menghapus peserta." };
+  }
+  revalidatePath("/admin");
+  revalidatePath(`/cek/${code}`);
+  revalidatePath(`/event/${reg.event_slug}`);
+  revalidatePath(`/event/${reg.event_slug}/hasil`);
+  redirect(`/admin?event=${reg.event_slug}&dihapus=${encodeURIComponent(reg.full_name.slice(0, 60))}`);
+}
+
 /* ---------------- PENGATURAN (foto background) ---------------- */
 
 const IMG_TYPES = ["image/jpeg", "image/png", "image/webp"];

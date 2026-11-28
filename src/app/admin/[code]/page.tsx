@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth";
 import { ageOn, rupiah, tanggal, tanggalJam, waLink } from "@/lib/format";
 import { setStatusAction } from "@/app/actions";
 import { AdminBar } from "../AdminBar";
+import { DeleteRegistration } from "./DeleteRegistration";
 
 export const dynamic = "force-dynamic";
 
@@ -107,6 +108,12 @@ export default async function AdminDetail({ params }: PageProps<"/admin/[code]">
                 <p className="mt-3 text-sm text-ink/55">Peserta belum mengupload bukti transfer.</p>
               )}
             </section>
+
+            <div className="flex justify-end">
+              <div className="w-full sm:max-w-md">
+                <DeleteRegistration code={r.code} name={r.full_name} bib={r.bib} />
+              </div>
+            </div>
           </div>
 
           <aside className="space-y-5 lg:sticky lg:top-6 lg:self-start">
@@ -150,6 +157,7 @@ export default async function AdminDetail({ params }: PageProps<"/admin/[code]">
             >
               Kirim WhatsApp ke peserta
             </a>
+
           </aside>
         </div>
       </div>

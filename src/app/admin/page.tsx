@@ -59,6 +59,11 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     <>
       <AdminBar />
       <div className="mx-auto max-w-7xl px-5 py-8">
+        {typeof sp.dihapus === "string" && (
+          <p role="status" className="mb-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">
+            Data peserta &quot;{sp.dihapus}&quot; sudah dihapus.
+          </p>
+        )}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Pendaftar</p>
