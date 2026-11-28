@@ -1,5 +1,5 @@
 import "server-only";
-import { optionalFields, type Category, type EventItem, type ExtraField, type OptionalField } from "@/content/site";
+import { optionalFields, sponsorTiers, type Category, type EventItem, type ExtraField, type OptionalField } from "@/content/site";
 import { tanggal } from "@/lib/format";
 
 export function slugify(s: string) {
@@ -29,6 +29,20 @@ function cleanBibDesign(v: unknown): EventItem["bibDesign"] {
     ...(d.text === "dark" ? { text: "dark" as const } : { text: "light" as const }),
     ...(txt(d.footer) ? { footer: txt(d.footer, 60) } : {}),
   };
+}
+
+function cleanSponsors(v: unknown, errors: string[]): NonNullable<EventItem["sponsors"]> {
+  const list = Array.isArray(v) ? (v as Record<string, unknown>[]) : [];
+  return list.slice(0, 40).map((s, i) => {
+    const name = txt(s.name, 80);
+    if (!name) errors.push(`Sponsor ${i + 1}: nama wajib diisi.`);
+    let url = txt(s.url, 300);
+    if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+    const rawLogo = txt(s.logo, 300);
+    const logo = /^(\/|https:\/\/)/.test(rawLogo) ? rawLogo : "";
+    const tier = (Object.keys(sponsorTiers) as (keyof typeof sponsorTiers)[]).find((t) => t === s.tier) ?? "sponsor";
+    return { name, tier, onBib: s.onBib === true, ...(logo ? { logo } : {}), ...(url ? { url } : {}) };
+  });
 }
 
 /**
@@ -160,6 +174,8 @@ export function cleanEvent(raw: Record<string, unknown>): { event?: EventItem; e
     })
     .filter((c) => c.name);
 
+  const sponsors = cleanSponsors(raw.sponsors, errors);
+
   if (errors.length) return { errors };
 
   const event: EventItem = {
@@ -182,6 +198,7 @@ export function cleanEvent(raw: Record<string, unknown>): { event?: EventItem; e
     form: { hidden, extra },
     ...(bibPrefix ? { bibPrefix } : {}),
     bibDesign: cleanBibDesign(raw.bibDesign),
+    sponsors,
     timing: { ...(pin ? { pin } : {}), checkpoints: timingCps },
     ...(route ? { route } : {}),
   };

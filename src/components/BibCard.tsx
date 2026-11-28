@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { BibDesign } from "@/content/site";
+import type { BibDesign, Sponsor } from "@/content/site";
 import logo from "@/../public/logo-alti.png";
 
 type Props = {
@@ -10,6 +10,8 @@ type Props = {
   design?: BibDesign;
   /** QR code (server: <BibQr/>, pratinjau: kotak contoh) */
   qr: React.ReactNode;
+  /** Sponsor event — yang dicentang "Cetak di BIB" & punya logo tampil kecil di bawah */
+  sponsors?: Pick<Sponsor, "name" | "logo" | "onBib">[];
   className?: string;
 };
 
@@ -41,7 +43,8 @@ const themes = {
  * Kartu BIB berwarna, rasio 20:14 (ukuran A5 landscape).
  * Ukuran teks memakai container query, jadi proporsional di layar maupun saat dicetak.
  */
-export function BibCard({ bib, name, category, eventTitle, design, qr, className = "" }: Props) {
+export function BibCard({ bib, name, category, eventTitle, design, qr, sponsors = [], className = "" }: Props) {
+  const logos = sponsors.filter((sp) => sp.onBib && sp.logo).slice(0, 10);
   const theme = design?.theme ?? "kaldera";
   const custom = theme === "custom" && design?.bg;
   const t =
@@ -97,6 +100,16 @@ export function BibCard({ bib, name, category, eventTitle, design, qr, className
           </div>
           <div className="shrink-0 rounded-[2cqw] bg-white p-[1.2cqw] shadow-sm [&_svg]:h-[19cqw] [&_svg]:w-[19cqw]">{qr}</div>
         </div>
+
+        {/* logo sponsor */}
+        {logos.length > 0 && (
+          <div className="mb-[1.2cqw] flex items-center justify-center gap-x-[3.5cqw] overflow-hidden px-[2.5cqw]">
+            {logos.map((sp, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={i} src={sp.logo} alt={sp.name} className="h-[5.2cqw] w-auto max-w-[18cqw] object-contain" />
+            ))}
+          </div>
+        )}
 
         {/* footer */}
         <div className={`flex items-center justify-between gap-[2cqw] rounded-[1.5cqw] px-[2.5cqw] py-[1.2cqw] text-[2.6cqw] font-semibold uppercase tracking-wider ${t.band}`}>

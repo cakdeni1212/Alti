@@ -106,6 +106,23 @@ export type BibDesign = {
   footer?: string;
 };
 
+export type SponsorTier = "utama" | "sponsor" | "partner";
+export const sponsorTiers: Record<SponsorTier, string> = {
+  utama: "Sponsor utama",
+  sponsor: "Sponsor",
+  partner: "Partner & media partner",
+};
+export type Sponsor = {
+  name: string;
+  /** URL logo (PNG transparan paling bagus) */
+  logo?: string;
+  /** Link website / Instagram sponsor (opsional) */
+  url?: string;
+  tier: SponsorTier;
+  /** Logo ikut dicetak di BIB */
+  onBib: boolean;
+};
+
 export type EventItem = {
   slug: string;
   title: string;
@@ -130,6 +147,8 @@ export type EventItem = {
   bibPrefix?: string;
   /** Desain kartu BIB (cetak & halaman peserta) */
   bibDesign?: BibDesign;
+  /** Sponsor & partner event (tampil di halaman event & BIB) */
+  sponsors?: Sponsor[];
   /** Pengaturan timing: PIN panitia scan & daftar checkpoint */
   timing?: {
     pin?: string;

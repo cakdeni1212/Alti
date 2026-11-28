@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eventStatus, site } from "@/content/site";
+import { eventStatus, site, sponsorTiers, type Sponsor, type SponsorTier } from "@/content/site";
 import { getEventBySlug } from "@/lib/events";
 import { db } from "@/lib/db";
 import { rupiah, tanggal, waLink } from "@/lib/format";
@@ -192,6 +192,8 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
           </section>
         )}
 
+        {e.sponsors && e.sponsors.length > 0 && <Sponsors list={e.sponsors} />}
+
         {e.faq.length > 0 && (
           <section className="pt-14">
             <h2 className="text-4xl font-bold">Pertanyaan umum</h2>
@@ -225,5 +227,49 @@ function Info({ k, v }: { k: string; v: string }) {
       <dt className="text-xs uppercase tracking-wider text-white/65">{k}</dt>
       <dd className="mt-1 font-medium">{v}</dd>
     </div>
+  );
+}
+
+function Sponsors({ list }: { list: Sponsor[] }) {
+  const groups = (Object.keys(sponsorTiers) as SponsorTier[])
+    .map((tier) => ({ tier, items: list.filter((sp) => sp.tier === tier) }))
+    .filter((g) => g.items.length > 0);
+  return (
+    <section id="sponsor" className="scroll-mt-24 pt-14">
+      <p className="eyebrow">Terima kasih</p>
+      <h2 className="mt-2 text-4xl font-bold">Didukung oleh</h2>
+      <div className="mt-6 space-y-8 rounded-2xl border border-ink/10 bg-white p-6 sm:p-8">
+        {groups.map(({ tier, items }) => (
+          <div key={tier}>
+            <h3 className="text-center text-xs font-semibold uppercase tracking-[0.2em] text-ink/50">{sponsorTiers[tier]}</h3>
+            <ul className="mt-4 flex flex-wrap items-center justify-center gap-x-10 gap-y-6">
+              {items.map((sp, i) => {
+                const big = tier === "utama";
+                const inner = sp.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={sp.logo}
+                    alt={sp.name}
+                    title={sp.name}
+                    className={`${big ? "h-20 max-w-[220px]" : tier === "sponsor" ? "h-14 max-w-[170px]" : "h-10 max-w-[130px]"} w-auto object-contain`}
+                  />
+                ) : (
+                  <span className={`font-display font-bold text-ink/70 ${big ? "text-2xl" : "text-lg"}`}>{sp.name}</span>
+                );
+                return (
+                  <li key={`${sp.name}-${i}`}>
+                    {sp.url ? (
+                      <a href={sp.url} target="_blank" rel="noreferrer noopener" className="block transition hover:opacity-75">{inner}</a>
+                    ) : (
+                      inner
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

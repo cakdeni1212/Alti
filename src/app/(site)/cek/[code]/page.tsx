@@ -84,6 +84,7 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
               category={cat?.name ?? ""}
               eventTitle={event?.title ?? ""}
               design={event?.bibDesign}
+              sponsors={event?.sponsors}
               qr={<BibQr bib={reg.bib} fluid />}
               className="shadow-lg"
             />

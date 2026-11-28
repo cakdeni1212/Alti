@@ -57,6 +57,7 @@ export default async function BibPrintPage({ searchParams }: PageProps<"/admin/b
                     category={event.categories.find((c) => c.id === r.category_id)?.name ?? ""}
                     eventTitle={event.title}
                     design={event.bibDesign}
+              sponsors={event.sponsors}
                     qr={<BibQr bib={r.bib!} fluid />}
                     className="shadow-lg print:rounded-none print:shadow-none"
                   />

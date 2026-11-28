@@ -3,8 +3,8 @@
 import { startTransition, useActionState, useState } from "react";
 import Link from "next/link";
 import { saveEventAction, type EventFormState } from "@/app/actions";
-import { optionalFields, type EventItem, type ExtraField, type OptionalField } from "@/content/site";
-import { shrinkImage } from "@/lib/shrink-image";
+import { optionalFields, sponsorTiers, type EventItem, type ExtraField, type OptionalField, type SponsorTier } from "@/content/site";
+import { shrinkImage, shrinkLogo } from "@/lib/shrink-image";
 import { BibCard } from "@/components/BibCard";
 import type { BibTheme } from "@/content/site";
 
@@ -21,6 +21,8 @@ type Cat = {
   description: string;
   facilities: string; // satu per baris
 };
+
+type SponsorRow = { name: string; logo: string; url: string; tier: SponsorTier; onBib: boolean; file: File | null };
 
 const s = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 
@@ -101,6 +103,20 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
   );
   const setX = (i: number, patch: Partial<(typeof extra)[number]>) =>
     setExtra((p) => p.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const [sponsors, setSponsors] = useState<SponsorRow[]>(
+    (event?.sponsors ?? []).map((sp) => ({ name: sp.name, logo: sp.logo ?? "", url: sp.url ?? "", tier: sp.tier, onBib: sp.onBib, file: null })),
+  );
+  const setSp = (i: number, patch: Partial<SponsorRow>) =>
+    setSponsors((p) => p.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const moveSp = (i: number, d: -1 | 1) =>
+    setSponsors((p) => {
+      const j = i + d;
+      if (j < 0 || j >= p.length) return p;
+      const n = [...p];
+      [n[i], n[j]] = [n[j], n[i]];
+      return n;
+    });
+  const filledSponsors = sponsors.filter((sp) => sp.name.trim() || sp.logo || sp.file);
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [routeFile, setRouteFile] = useState<File | null>(null);
   const [bibFile, setBibFile] = useState<File | null>(null);
@@ -131,6 +147,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
       faq,
       bibPrefix: f.bibPrefix,
       bibDesign: { theme: f.bibTheme, bg: f.bibBg, text: f.bibText, footer: f.bibFooter },
+      sponsors: filledSponsors.map((sp) => ({ name: sp.name, logo: sp.logo, url: sp.url, tier: sp.tier, onBib: sp.onBib })),
       timing: {
         pin: f.timingPin,
         checkpoints: splitPipe(f.timingCps).map(([name, km]) => ({
@@ -158,6 +175,9 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     if (posterFile) fd.set("posterFile", await shrinkImage(posterFile, 1600));
     if (routeFile && f.hasRoute) fd.set("routeFile", await shrinkImage(routeFile, 2000));
     if (bibFile && f.bibTheme === "custom") fd.set("bibFile", await shrinkImage(bibFile, 2400));
+    for (const [i, sp] of filledSponsors.entries()) {
+      if (sp.file) fd.set(`sponsorFile${i}`, await shrinkLogo(sp.file));
+    }
     setPreparing(false);
     startTransition(() => action(fd));
   }
@@ -424,6 +444,62 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
         )}
       </Section>
 
+      {/* SPONSOR */}
+      <Section title="Sponsor & partner">
+        <p className="-mt-2 text-sm text-ink/60">
+          Logo tampil di halaman event. Centang <b>Cetak di BIB</b> untuk sponsor yang logonya ikut dicetak kecil di BIB.
+          Pakai logo PNG transparan. Di BIB logo tampil langsung di atas warna latar, jadi untuk tema gelap pakai versi logo putih/terang.
+        </p>
+        {sponsors.map((sp, i) => {
+          const preview = sp.file ? URL.createObjectURL(sp.file) : sp.logo;
+          return (
+            <div key={i} className="rounded-xl border border-ink/10 bg-sand/50 p-4">
+              <div className="flex flex-col gap-4 sm:flex-row">
+                <div className="shrink-0">
+                  <label className="flex h-24 w-36 cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-ink/15 bg-white p-2 text-center text-xs text-ink/45 hover:border-ember/50">
+                    {preview ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={preview} alt="" className="max-h-full max-w-full object-contain" />
+                    ) : (
+                      "+ Upload logo"
+                    )}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => setSp(i, { file: e.target.files?.[0] ?? null })} />
+                  </label>
+                  {preview && (
+                    <button type="button" onClick={() => setSp(i, { logo: "", file: null })} className="mt-1 text-xs text-red-600 hover:underline">Hapus logo</button>
+                  )}
+                </div>
+                <div className="grid flex-1 gap-3 sm:grid-cols-2">
+                  <input className="input" value={sp.name} onChange={(e) => setSp(i, { name: e.target.value })} placeholder="Nama sponsor" maxLength={80} />
+                  <select className="input" value={sp.tier} onChange={(e) => setSp(i, { tier: e.target.value as SponsorTier })}>
+                    {(Object.entries(sponsorTiers) as [SponsorTier, string][]).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  </select>
+                  <input className="input sm:col-span-2" value={sp.url} onChange={(e) => setSp(i, { url: e.target.value })} placeholder="Link website / Instagram (opsional)" />
+                  <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <input type="checkbox" className="h-4 w-4 accent-ember" checked={sp.onBib} onChange={(e) => setSp(i, { onBib: e.target.checked })} />
+                      Cetak di BIB
+                    </label>
+                    <div className="flex items-center gap-3 text-sm">
+                      <button type="button" onClick={() => moveSp(i, -1)} disabled={i === 0} className="text-ink/50 hover:text-ink disabled:opacity-30" aria-label="Naikkan">↑</button>
+                      <button type="button" onClick={() => moveSp(i, 1)} disabled={i === sponsors.length - 1} className="text-ink/50 hover:text-ink disabled:opacity-30" aria-label="Turunkan">↓</button>
+                      <button type="button" onClick={() => setSponsors((p) => p.filter((_, j) => j !== i))} className="font-medium text-red-600 hover:underline">Hapus</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setSponsors((p) => [...p, { name: "", logo: "", url: "", tier: "sponsor", onBib: true, file: null }])}
+          className="btn-ghost w-full"
+        >
+          + Tambah sponsor
+        </button>
+      </Section>
+
       {/* DESAIN BIB */}
       <Section title="Desain BIB">
         <div className="grid gap-6 md:grid-cols-[1fr_minmax(0,340px)]">
@@ -484,6 +560,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
                 text: f.bibText,
                 footer: f.bibFooter,
               }}
+              sponsors={filledSponsors.map((sp) => ({ name: sp.name, onBib: sp.onBib, logo: sp.file ? URL.createObjectURL(sp.file) : sp.logo }))}
               qr={<QrPlaceholder />}
             />
             <p className="mt-2 text-xs text-ink/50">QR asli berisi nomor BIB tiap peserta.</p>
