@@ -38,8 +38,8 @@ export const site = {
   },
 };
 
-// CONTOH — ganti dengan susunan pengurus asli
-export const pengurus = [
+// CONTOH — isian awal; yang asli diatur di Admin → Pengaturan → Kontak & pengurus
+export const pengurus: PengurusItem[] = [
   { name: "Nama Ketua", role: "Ketua" },
   { name: "Nama Wakil", role: "Wakil Ketua" },
   { name: "Nama Sekretaris", role: "Sekretaris" },
@@ -47,6 +47,36 @@ export const pengurus = [
   { name: "Nama Koordinator", role: "Koord. Event & Latber" },
   { name: "Nama Koordinator", role: "Koord. Humas & Media" },
 ];
+
+export type ContactInfo = {
+  /** format 62xxxx */
+  whatsapp: string;
+  whatsappLabel: string;
+  instagram: string;
+  strava: string;
+  email: string;
+  address: string;
+};
+
+export type PengurusItem = { name: string; role: string; photo?: string };
+
+/** Profil organisasi yang bisa diubah admin (tersimpan di pengaturan) */
+export type OrgProfile = {
+  contact: ContactInfo;
+  pengurus: PengurusItem[];
+  about: string;
+  vision: string;
+  missions: string[];
+};
+
+export const defaultProfile: OrgProfile = {
+  contact: site.contact,
+  pengurus,
+  about: site.about,
+  vision: site.vision,
+  missions: site.missions,
+};
+
 
 export type Category = {
   id: string;

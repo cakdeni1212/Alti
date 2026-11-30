@@ -6,6 +6,7 @@ import { randomInt, randomUUID } from "crypto";
 import { eventStatus, getCategory, jerseySizes, bloodTypes, showField, citizenKeys, priceFor, type Citizenship } from "@/content/site";
 import { getAllEvents, getEventBySlug } from "@/lib/events";
 import { cleanEvent, slugify } from "@/lib/event-input";
+import { cleanProfile } from "@/lib/profile";
 import { cleanPayment } from "@/lib/payment";
 import { isActiveEntry, isExpired, quotaFrom } from "@/lib/quota";
 import { assignAllBibs, assignBib } from "@/lib/bib";
@@ -384,6 +385,31 @@ export async function savePaymentSettingsAction(_prev: EventFormState, fd: FormD
   revalidatePath("/admin/pengaturan");
   revalidatePath("/cek", "layout");
   redirect("/admin/pengaturan?rekening=1#rekening");
+}
+
+export async function saveProfileSettingsAction(_prev: EventFormState, fd: FormData): Promise<EventFormState> {
+  await requireAdmin();
+  let raw: { pengurus?: { photo?: string }[] } & Record<string, unknown>;
+  try {
+    raw = JSON.parse(String(fd.get("data") ?? "{}"));
+  } catch {
+    return { error: "Data form rusak, coba muat ulang halaman." };
+  }
+  try {
+    for (const [i, p] of (Array.isArray(raw.pengurus) ? raw.pengurus : []).entries()) {
+      const photo = await uploadImage(fd, `pengurusFile${i}`);
+      if (photo && p) p.photo = photo;
+    }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Gagal upload foto pengurus." };
+  }
+  const { profile, errors } = cleanProfile(raw);
+  if (errors.length) return { error: "Periksa kembali isian kontak & pengurus.", errors };
+  const s = await db.getSettings();
+  s.profile = profile;
+  await db.saveSettings(s);
+  revalidatePath("/", "layout");
+  redirect("/admin/pengaturan?kontak=1#kontak");
 }
 
 /* ---------------- EVENT (admin) ---------------- */

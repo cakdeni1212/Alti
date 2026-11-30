@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
-import { site } from "@/content/site";
 import { waLink } from "@/lib/format";
 import { PageHero } from "@/components/PageHero";
+import { getProfile } from "@/lib/profile";
 
 export const metadata: Metadata = { title: "Kontak" };
 
-export default function KontakPage() {
-  const c = site.contact;
+export default async function KontakPage() {
+  const c = (await getProfile()).contact;
   const items = [
     { label: "WhatsApp panitia", value: c.whatsappLabel, href: waLink(c.whatsapp, "Halo ALTI Probolinggo, saya mau bertanya."), icon: "💬", cta: "Chat sekarang" },
-    { label: "Instagram", value: `@${c.instagram}`, href: `https://instagram.com/${c.instagram}`, icon: "📷", cta: "Follow" },
-    { label: "Strava Club", value: "ALTI Kab. Probolinggo", href: c.strava, icon: "🏃", cta: "Gabung club" },
-    { label: "Email", value: c.email, href: `mailto:${c.email}`, icon: "✉️", cta: "Kirim email" },
-  ];
+    c.instagram && { label: "Instagram", value: `@${c.instagram}`, href: `https://instagram.com/${c.instagram}`, icon: "📷", cta: "Follow" },
+    c.strava && { label: "Strava Club", value: "ALTI Kab. Probolinggo", href: c.strava, icon: "🏃", cta: "Gabung club" },
+    c.email && { label: "Email", value: c.email, href: `mailto:${c.email}`, icon: "✉️", cta: "Kirim email" },
+  ].filter((x) => !!x);
   return (
     <>
       <PageHero eyebrow="Kontak" title="Hubungi kami">
@@ -37,10 +37,12 @@ export default function KontakPage() {
             </a>
           ))}
         </div>
-        <div className="card mt-4 p-6">
-          <div className="text-sm text-ink/55">Sekretariat</div>
-          <div className="mt-1 font-semibold">{c.address}</div>
-        </div>
+        {c.address && (
+          <div className="card mt-4 p-6">
+            <div className="text-sm text-ink/55">Sekretariat</div>
+            <div className="mt-1 font-semibold">{c.address}</div>
+          </div>
+        )}
       </section>
     </>
   );

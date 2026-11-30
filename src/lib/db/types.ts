@@ -1,4 +1,4 @@
-import type { EventItem, PaymentInfo } from "@/content/site";
+import type { EventItem, OrgProfile, PaymentInfo } from "@/content/site";
 
 export type RegStatus = "pending" | "uploaded" | "paid" | "rejected" | "waitlist";
 
@@ -86,6 +86,8 @@ export type SiteSettings = {
   };
   /** Rekening pembayaran default semua event */
   payment?: PaymentInfo;
+  /** Kontak, pengurus, tentang/visi/misi (kosong = isian contoh di content/site.ts) */
+  profile?: Partial<OrgProfile>;
   /** true setelah data awal event dimasukkan ke database */
   eventsInitialized?: boolean;
 };

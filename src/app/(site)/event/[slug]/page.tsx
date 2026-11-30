@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eventStatus, site, sponsorTiers, type Sponsor, type SponsorTier } from "@/content/site";
+import { eventStatus, sponsorTiers, type Sponsor, type SponsorTier } from "@/content/site";
 import { getEventBySlug } from "@/lib/events";
+import { getProfile } from "@/lib/profile";
 import { rupiah, tanggal, waLink } from "@/lib/format";
 import { displayStatus, statusBadge } from "@/components/EventCard";
 import { isLow, quotaFor } from "@/lib/quota";
@@ -18,6 +19,7 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
   const { slug } = await params;
   const e = await getEventBySlug(slug);
   if (!e) notFound();
+  const { contact } = await getProfile();
   const st = eventStatus(e);
   const quota = st === "open" ? await quotaFor(e) : null;
   const shown = displayStatus(st, quota?.soldOut);
@@ -238,7 +240,7 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
             </div>
             <p className="mt-5 text-sm text-ink/60">
               Masih ada pertanyaan?{" "}
-              <a href={waLink(site.contact.whatsapp, `Halo panitia, saya mau tanya tentang ${e.title}`)} target="_blank" rel="noreferrer" className="font-semibold text-ember hover:underline">
+              <a href={waLink(contact.whatsapp, `Halo panitia, saya mau tanya tentang ${e.title}`)} target="_blank" rel="noreferrer" className="font-semibold text-ember hover:underline">
                 Chat panitia via WhatsApp
               </a>
             </p>

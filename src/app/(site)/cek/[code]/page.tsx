@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCategory, site } from "@/content/site";
+import { getCategory } from "@/content/site";
 import { paymentFor } from "@/lib/payment";
 import { isExpired, payDeadline, quotaFor, waitlistPosition } from "@/lib/quota";
 import { Countdown } from "./Countdown";
 import { getEventBySlug } from "@/lib/events";
+import { getProfile } from "@/lib/profile";
 import { db, statusLabel, type RegStatus } from "@/lib/db";
 import { rupiah, tanggal, tanggalJam, waLink } from "@/lib/format";
 import { Steps } from "@/components/Steps";
@@ -33,6 +34,7 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
   const event = await getEventBySlug(reg.event_slug, true);
   const cat = event && getCategory(event, reg.category_id);
   const payment = await paymentFor(event);
+  const { contact } = await getProfile();
   const needsPayment = reg.status === "pending" || reg.status === "rejected";
   const deadline = event ? payDeadline(reg, event) : null;
   const expired = event ? isExpired(reg, event) : false;
@@ -155,7 +157,7 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
           <h2 className="text-3xl font-bold">Kamu resmi terdaftar ✅</h2>
           <p className="mt-2 text-ink/70">
             Pembayaran sudah diverifikasi{reg.verified_at ? ` pada ${tanggalJam(reg.verified_at)}` : ""}. Info pengambilan race pack dan
-            technical meeting akan dikabarkan via WhatsApp dan Instagram @{site.contact.instagram}.
+            technical meeting akan dikabarkan via WhatsApp dan Instagram @{contact.instagram}.
           </p>
           {event && (
             <p className="mt-4 text-sm text-ink/60">
@@ -217,7 +219,7 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4 text-sm">
         <Link href="/cek" className="text-ink/60 hover:text-ink">← Cek kode lain</Link>
         <a
-          href={waLink(site.contact.whatsapp, `Halo panitia, saya ${reg.full_name} (kode ${reg.code}) mau bertanya.`)}
+          href={waLink(contact.whatsapp, `Halo panitia, saya ${reg.full_name} (kode ${reg.code}) mau bertanya.`)}
           target="_blank"
           rel="noreferrer"
           className="btn-ghost"

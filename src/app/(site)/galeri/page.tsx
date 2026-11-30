@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { gallery, site } from "@/content/site";
+import { gallery } from "@/content/site";
 import { PageHero } from "@/components/PageHero";
+import { getProfile } from "@/lib/profile";
 
 export const metadata: Metadata = { title: "Galeri" };
 
-export default function GaleriPage() {
+export default async function GaleriPage() {
+  const { contact } = await getProfile();
   return (
     <>
       <PageHero eyebrow="Galeri" title="Momen di jalur">
@@ -18,8 +20,8 @@ export default function GaleriPage() {
             <p className="max-w-md text-ink/60">
               Sementara itu, lihat dokumentasi terbaru kami di Instagram.
             </p>
-            <a href={`https://instagram.com/${site.contact.instagram}`} target="_blank" rel="noreferrer" className="btn-primary mt-2">
-              @{site.contact.instagram}
+            <a href={`https://instagram.com/${contact.instagram}`} target="_blank" rel="noreferrer" className="btn-primary mt-2">
+              @{contact.instagram}
             </a>
           </div>
         ) : (

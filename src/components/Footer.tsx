@@ -2,8 +2,10 @@ import Link from "next/link";
 import { site } from "@/content/site";
 import { waLink } from "@/lib/format";
 import { Logo } from "./Logo";
+import { getProfile } from "@/lib/profile";
 
-export function Footer() {
+export async function Footer() {
+  const { contact } = await getProfile();
   return (
     <footer className="mt-auto bg-ink text-white/70">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-[1.4fr_1fr_1fr]">
@@ -24,20 +26,20 @@ export function Footer() {
           <h3 className="font-display text-lg font-bold text-white">Hubungi Kami</h3>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
-              <a href={waLink(site.contact.whatsapp)} target="_blank" rel="noreferrer" className="hover:text-white">
-                WhatsApp {site.contact.whatsappLabel}
+              <a href={waLink(contact.whatsapp)} target="_blank" rel="noreferrer" className="hover:text-white">
+                WhatsApp {contact.whatsappLabel}
               </a>
             </li>
             <li>
-              <a href={`https://instagram.com/${site.contact.instagram}`} target="_blank" rel="noreferrer" className="hover:text-white">
-                @{site.contact.instagram}
+              <a href={`https://instagram.com/${contact.instagram}`} target="_blank" rel="noreferrer" className="hover:text-white">
+                @{contact.instagram}
               </a>
             </li>
-            <li>
-              <a href={site.contact.strava} target="_blank" rel="noreferrer" className="hover:text-white">
+            {contact.strava && <li>
+              <a href={contact.strava} target="_blank" rel="noreferrer" className="hover:text-white">
                 Strava Club
               </a>
-            </li>
+            </li>}
           </ul>
         </div>
       </div>

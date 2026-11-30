@@ -8,15 +8,19 @@ import { AdminBar } from "../AdminBar";
 import { PhotoUploader } from "./PhotoUploader";
 import { HeroSettingsForm } from "./HeroSettingsForm";
 import { PaymentSettingsForm } from "./PaymentSettingsForm";
+import { ProfileSettingsForm } from "./ProfileSettingsForm";
+import { getProfile } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 
 export default async function PengaturanPage({ searchParams }: PageProps<"/admin/pengaturan">) {
   await requireAdmin();
-  const { rekening } = await searchParams;
+  const { rekening, kontak } = await searchParams;
   const s = await db.getSettings();
   const current = await paymentFor(null);
   const example = isExamplePayment(current);
+  const profile = await getProfile();
+  const exampleContact = !s.profile?.contact;
   const photos = s.hero.photos;
   const previewSrc = photos[0] ? `/api/media/${photos[0].name}` : defaultHeroPhoto.src;
 
@@ -38,6 +42,19 @@ export default async function PengaturanPage({ searchParams }: PageProps<"/admin
         <section className="card mt-6 p-6">
           <PaymentSettingsForm initial={example ? undefined : s.payment} saved={rekening === "1"} />
         </section>
+
+        <h2 id="kontak" className="mt-14 scroll-mt-24 text-4xl font-bold">Kontak & pengurus</h2>
+        <p className="mt-1 max-w-2xl text-ink/60">
+          Nomor WhatsApp admin, Instagram, email, susunan pengurus, serta tentang/visi/misi yang tampil di website.
+        </p>
+        {exampleContact && (
+          <p className="mt-4 max-w-2xl rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+            ⚠️ Website masih menampilkan <b>nomor WA & pengurus contoh</b>. Isi data asli lalu simpan.
+          </p>
+        )}
+        <div className="mt-6">
+          <ProfileSettingsForm initial={profile} saved={kontak === "1"} example={exampleContact} />
+        </div>
 
         <h2 className="mt-14 text-4xl font-bold">Foto background beranda</h2>
         <p className="mt-1 max-w-2xl text-ink/60">

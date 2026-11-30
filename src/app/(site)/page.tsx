@@ -6,12 +6,14 @@ import { HeroBackground } from "@/components/HeroBackground";
 import { EventCard } from "@/components/EventCard";
 import { quotaFor, type Quota } from "@/lib/quota";
 import { rupiah } from "@/lib/format";
+import { getProfile } from "@/lib/profile";
 
 // singkat agar status kuota (SOLD OUT / sisa slot) cepat ter-update
 export const revalidate = 60;
 
 export default async function Home() {
   const settings = await db.getSettings();
+  const { about } = await getProfile();
   const heroPhotos = settings.hero.photos.length
     ? settings.hero.photos.map((p) => ({ src: `/api/media/${p.name}`, credit: p.credit }))
     : [defaultHeroPhoto];
@@ -105,7 +107,7 @@ export default async function Home() {
           </h2>
         </div>
         <div className="text-ink/75">
-          <p className="leading-relaxed">{site.about}</p>
+          <p className="leading-relaxed">{about}</p>
           <Link href="/profil" className="mt-5 inline-block font-semibold text-ember hover:underline">
             Kenali ALTI Probolinggo →
           </Link>
