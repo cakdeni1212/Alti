@@ -58,6 +58,8 @@ export type Category = {
   minAge?: number;
   maxAge?: number;
   price: number; // rupiah
+  /** Biaya untuk peserta WNA (kosong = sama dengan biaya WNI) */
+  priceWna?: number;
   quota: number;
   description: string;
   facilities: string[];
@@ -71,7 +73,23 @@ export const optionalFields = {
   blood_type: "Golongan darah",
   medical_notes: "Riwayat penyakit / alergi",
   emergency: "Kontak darurat",
+  identity: "No. identitas (NIK / paspor) — untuk SIMAKSI",
 } as const;
+
+export type Citizenship = "WNI" | "WNA";
+/** Kunci khusus di `answers` pendaftaran (id pertanyaan tambahan tidak pernah diawali "_") */
+export const citizenKeys = { wn: "_wn", country: "_negara", id: "_identitas" } as const;
+export function citizenOf(answers: Record<string, string> | null | undefined) {
+  const a = answers ?? {};
+  return {
+    wn: (a[citizenKeys.wn] === "WNA" ? "WNA" : "WNI") as Citizenship,
+    country: a[citizenKeys.country] ?? "",
+    idNumber: a[citizenKeys.id] ?? "",
+  };
+}
+/** Harga kategori sesuai kewarganegaraan */
+export const priceFor = (c: Pick<Category, "price" | "priceWna">, wn: Citizenship) =>
+  wn === "WNA" && c.priceWna !== undefined ? c.priceWna : c.price;
 export type OptionalField = keyof typeof optionalFields;
 
 export type ExtraField = {
@@ -147,6 +165,10 @@ export type EventItem = {
   bibPrefix?: string;
   /** Desain kartu BIB (cetak & halaman peserta) */
   bibDesign?: BibDesign;
+  /** Terima peserta WNA (muncul pilihan kewarganegaraan di formulir) */
+  wna?: boolean;
+  /** Rekening khusus event ini (kosong = pakai rekening di Pengaturan) */
+  payment?: PaymentInfo;
   /** Sponsor & partner event (tampil di halaman event & BIB) */
   sponsors?: Sponsor[];
   /** Pengaturan timing: PIN panitia scan & daftar checkpoint */
@@ -171,15 +193,23 @@ export type EventItem = {
   };
 };
 
-export const payment = {
-  // CONTOH — ganti dengan rekening resmi panitia
-  bankName: "BRI",
-  accountNumber: "0000-01-000000-50-0",
-  accountName: "ALTI Kab. Probolinggo",
-  /** Path gambar QRIS di /public, kosongkan jika tidak ada */
-  qrisImage: "",
+export type BankAccount = { bank: string; number: string; name: string };
+export type PaymentInfo = {
+  accounts: BankAccount[];
+  /** URL gambar QRIS (opsional) */
+  qris?: string;
+  note: string;
+};
+
+/** Rekening bawaan — dipakai jika belum diatur di Admin → Pengaturan */
+export const defaultPayment: PaymentInfo = {
+  // CONTOH — ganti lewat Admin → Pengaturan → Rekening pembayaran
+  accounts: [{ bank: "BRI", number: "0000-01-000000-50-0", name: "ALTI Kab. Probolinggo" }],
   note: "Transfer sesuai nominal TEPAT termasuk 3 digit kode unik agar pembayaran mudah dicocokkan panitia.",
 };
+
+/** true jika masih memakai rekening contoh */
+export const isExamplePayment = (p: PaymentInfo) => p.accounts.some((a) => a.number === defaultPayment.accounts[0].number);
 
 /**
  * Data awal event — hanya dipakai SEKALI untuk mengisi database saat pertama jalan.

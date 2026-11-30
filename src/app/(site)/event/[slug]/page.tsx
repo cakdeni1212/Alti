@@ -144,8 +144,11 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
                     {st === "open" && (
                       <div className="mt-auto pt-6"><div className="flex items-center justify-between gap-4 border-t border-ink/10 pt-5">
                         <div>
-                          <div className="text-xs text-ink/55">Biaya</div>
+                          <div className="text-xs text-ink/55">{e.wna && c.priceWna !== undefined && c.priceWna !== c.price ? "Biaya WNI" : "Biaya"}</div>
                           <div className="font-display text-3xl font-bold">{rupiah(c.price)}</div>
+                          {e.wna && c.priceWna !== undefined && c.priceWna !== c.price && (
+                            <div className="text-xs text-ink/55">WNA / foreigner: <b className="text-ink">{rupiah(c.priceWna)}</b></div>
+                          )}
                         </div>
                         {full ? (
                           <span className="btn bg-sand-2 text-ink/50">Kuota habis</span>

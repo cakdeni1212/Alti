@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getCategory } from "@/content/site";
+import { citizenOf, getCategory, showField } from "@/content/site";
 import { getEventBySlug } from "@/lib/events";
 import { db, statusLabel } from "@/lib/db";
 import { isAdmin } from "@/lib/auth";
@@ -26,6 +26,9 @@ export async function GET(req: NextRequest) {
     "Harga", "Kode Unik", "Total Transfer", "Tgl Daftar", "Tgl Verifikasi", "Catatan Admin",
   ];
   const extra = event.form?.extra ?? [];
+  const withId = showField(event, "identity") || rows.some((r) => citizenOf(r.answers).idNumber);
+  if (event.wna) header.push("Kewarganegaraan", "Negara");
+  if (withId) header.push("NIK / Paspor");
   header.push(...extra.map((x) => x.label));
   const lines = [header.map(cell).join(",")];
   rows.forEach((r, i) => {
@@ -35,6 +38,9 @@ export async function GET(req: NextRequest) {
         r.full_name, r.bib_name, r.gender, r.birth_date, r.email, r.phone, r.city, r.community, r.jersey_size,
         r.blood_type, r.medical_notes, r.emergency_name, r.emergency_phone, r.emergency_relation,
         r.price, r.unique_code, r.amount, r.created_at, r.verified_at ?? "", r.admin_note,
+        ...(event.wna ? [citizenOf(r.answers).wn, citizenOf(r.answers).country] : []),
+        // tab di depan agar Excel tidak mengubah 16 digit NIK jadi format ilmiah
+        ...(withId ? [citizenOf(r.answers).idNumber ? "\t" + citizenOf(r.answers).idNumber : ""] : []),
         ...extra.map((x) => r.answers?.[x.id] ?? ""),
       ]
         .map(cell)

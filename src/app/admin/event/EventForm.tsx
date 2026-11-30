@@ -5,6 +5,7 @@ import Link from "next/link";
 import { saveEventAction, type EventFormState } from "@/app/actions";
 import { optionalFields, sponsorTiers, type EventItem, type ExtraField, type OptionalField, type SponsorTier } from "@/content/site";
 import { shrinkImage, shrinkLogo } from "@/lib/shrink-image";
+import { PaymentEditor, emptyAccount, type PaymentDraft } from "@/components/PaymentEditor";
 import { BibCard } from "@/components/BibCard";
 import type { BibTheme } from "@/content/site";
 
@@ -15,6 +16,7 @@ type Cat = {
   elevationM: string;
   cutoffHours: string;
   price: string;
+  priceWna: string;
   quota: string;
   minAge: string;
   maxAge: string;
@@ -33,6 +35,7 @@ const emptyCat = (): Cat => ({
   elevationM: "",
   cutoffHours: "",
   price: "",
+  priceWna: "",
   quota: "",
   minAge: "",
   maxAge: "",
@@ -49,6 +52,7 @@ function toCats(e?: EventItem): Cat[] {
     elevationM: s(c.elevationM),
     cutoffHours: s(c.cutoffHours),
     price: s(c.price),
+    priceWna: s(c.priceWna),
     quota: s(c.quota),
     minAge: s(c.minAge),
     maxAge: s(c.maxAge),
@@ -76,6 +80,8 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     registrationOpen: event?.registration.open ?? true,
     closesAt: event?.registration.closesAt ?? "",
     published: event?.published !== false,
+    wna: event?.wna === true,
+    ownPayment: Boolean(event?.payment),
     poster: event?.poster ?? "",
     rundown: (event?.rundown ?? []).map((r) => `${r.time} | ${r.activity}`).join("\n"),
     rules: (event?.rules ?? []).join("\n"),
@@ -117,6 +123,12 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
       return n;
     });
   const filledSponsors = sponsors.filter((sp) => sp.name.trim() || sp.logo || sp.file);
+  const [pay, setPay] = useState<PaymentDraft>({
+    accounts: event?.payment?.accounts.length ? event.payment.accounts : [emptyAccount()],
+    qris: event?.payment?.qris ?? "",
+    note: event?.payment?.note ?? "",
+  });
+  const [qrisFile, setQrisFile] = useState<File | null>(null);
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [routeFile, setRouteFile] = useState<File | null>(null);
   const [bibFile, setBibFile] = useState<File | null>(null);
@@ -140,6 +152,8 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
       registrationOpen: f.registrationOpen,
       closesAt: f.closesAt,
       published: f.published,
+      wna: f.wna,
+      payment: f.ownPayment ? pay : null,
       poster: f.poster,
       categories: cats.map((c) => ({ ...c, facilities: splitLines(c.facilities) })),
       rundown: splitPipe(f.rundown).map(([time, ...rest]) => ({ time, activity: rest.join(" | ") })),
@@ -175,6 +189,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     if (posterFile) fd.set("posterFile", await shrinkImage(posterFile, 1600));
     if (routeFile && f.hasRoute) fd.set("routeFile", await shrinkImage(routeFile, 2000));
     if (bibFile && f.bibTheme === "custom") fd.set("bibFile", await shrinkImage(bibFile, 2400));
+    if (qrisFile && f.ownPayment) fd.set("qrisFile", await shrinkImage(qrisFile, 1200));
     for (const [i, sp] of filledSponsors.entries()) {
       if (sp.file) fd.set(`sponsorFile${i}`, await shrinkLogo(sp.file));
     }
@@ -253,6 +268,27 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
           <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ember" checked={f.published} onChange={(e) => set("published", e.target.checked)} />
           <span><b>Tampilkan di website</b><br /><span className="text-ink/55">Hilangkan centang untuk menyimpan sebagai draft.</span></span>
         </label>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ember" checked={f.wna} onChange={(e) => set("wna", e.target.checked)} />
+          <span>
+            <b>Terima peserta WNA</b><br />
+            <span className="text-ink/55">Formulir menanyakan kewarganegaraan (WNI/WNA). Biaya WNA bisa dibedakan per kategori, mis. karena tiket masuk taman nasional berbeda.</span>
+          </span>
+        </label>
+      </Section>
+
+      {/* REKENING */}
+      <Section title="Rekening pembayaran">
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ember" checked={f.ownPayment} onChange={(e) => set("ownPayment", e.target.checked)} />
+          <span>
+            <b>Pakai rekening khusus untuk event ini</b><br />
+            <span className="text-ink/55">
+              Tanpa centang, peserta transfer ke rekening di <Link href="/admin/pengaturan#rekening" className="font-semibold text-ember underline">Admin → Pengaturan</Link>.
+            </span>
+          </span>
+        </label>
+        {f.ownPayment && <PaymentEditor value={pay} onChange={setPay} qrisFile={qrisFile} onQrisFile={setQrisFile} />}
       </Section>
 
       {/* KATEGORI */}
@@ -275,10 +311,15 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
                 <Field label="Nama kategori" required>
                   <input className="input" value={c.name} onChange={(e) => setCat(i, "name", e.target.value)} placeholder="mis. Trail 21K" required />
                 </Field>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Biaya (Rp)" required>
+                <div className={`grid gap-3 ${f.wna ? "grid-cols-3" : "grid-cols-2"}`}>
+                  <Field label={f.wna ? "Biaya WNI (Rp)" : "Biaya (Rp)"} required>
                     <input className="input" inputMode="numeric" value={c.price} onChange={(e) => setCat(i, "price", e.target.value.replace(/\D/g, ""))} placeholder="175000" required />
                   </Field>
+                  {f.wna && (
+                    <Field label="Biaya WNA (Rp)">
+                      <input className="input" inputMode="numeric" value={c.priceWna} onChange={(e) => setCat(i, "priceWna", e.target.value.replace(/\D/g, ""))} placeholder="sama" />
+                    </Field>
+                  )}
                   <Field label="Kuota peserta" required>
                     <input className="input" inputMode="numeric" value={c.quota} onChange={(e) => setCat(i, "quota", e.target.value.replace(/\D/g, ""))} placeholder="75" required />
                   </Field>

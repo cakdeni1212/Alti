@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCategory, payment, site } from "@/content/site";
+import { getCategory, site } from "@/content/site";
+import { paymentFor } from "@/lib/payment";
 import { getEventBySlug } from "@/lib/events";
 import { db, statusLabel, type RegStatus } from "@/lib/db";
 import { rupiah, tanggal, tanggalJam, waLink } from "@/lib/format";
@@ -28,6 +29,7 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
   if (!reg) notFound();
   const event = await getEventBySlug(reg.event_slug, true);
   const cat = event && getCategory(event, reg.category_id);
+  const payment = await paymentFor(event);
   const needsPayment = reg.status === "pending" || reg.status === "rejected";
   const maskedPhone = reg.phone.slice(0, 4) + "••••" + reg.phone.slice(-3);
 
@@ -124,17 +126,23 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
                 </div>
               )}
             </div>
-            <dl className="mt-4 space-y-2 text-sm">
-              <div className="flex justify-between"><dt className="text-ink/55">Bank</dt><dd className="font-semibold">{payment.bankName}</dd></div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="shrink-0 text-ink/55">No. rekening</dt>
-                <dd className="flex items-center gap-2 whitespace-nowrap font-mono text-[13px] font-semibold">{payment.accountNumber}<CopyButton text={payment.accountNumber.replace(/\D/g, "")} /></dd>
+            {payment.accounts.length > 1 && <p className="mt-4 text-xs text-ink/55">Transfer ke salah satu rekening berikut:</p>}
+            {payment.accounts.map((a, i) => (
+              <dl key={i} className={`space-y-2 text-sm ${i === 0 ? "mt-4" : "mt-3 border-t border-ink/10 pt-3"}`}>
+                <div className="flex justify-between"><dt className="text-ink/55">Bank</dt><dd className="font-semibold">{a.bank}</dd></div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="shrink-0 text-ink/55">No. rekening</dt>
+                  <dd className="flex items-center gap-2 whitespace-nowrap font-mono text-[13px] font-semibold">{a.number}<CopyButton text={a.number.replace(/\D/g, "")} /></dd>
+                </div>
+                <div className="flex justify-between gap-3"><dt className="text-ink/55">Atas nama</dt><dd className="text-right font-semibold">{a.name}</dd></div>
+              </dl>
+            ))}
+            {payment.qris && (
+              <div className="mt-4 text-center">
+                {payment.accounts.length > 0 && <p className="text-xs text-ink/55">atau scan QRIS</p>}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={payment.qris} alt="QRIS pembayaran" className="mx-auto mt-2 w-52 rounded-lg border border-ink/10 bg-white" />
               </div>
-              <div className="flex justify-between"><dt className="text-ink/55">Atas nama</dt><dd className="font-semibold">{payment.accountName}</dd></div>
-            </dl>
-            {payment.qrisImage && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={payment.qrisImage} alt="QRIS pembayaran" className="mx-auto mt-4 w-48 rounded-lg" />
             )}
             <p className="mt-4 text-xs text-ink/55">{payment.note}</p>
           </div>

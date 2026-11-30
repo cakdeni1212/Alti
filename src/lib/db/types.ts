@@ -1,4 +1,4 @@
-import type { EventItem } from "@/content/site";
+import type { EventItem, PaymentInfo } from "@/content/site";
 
 export type RegStatus = "pending" | "uploaded" | "paid" | "rejected";
 
@@ -80,6 +80,8 @@ export type SiteSettings = {
     /** detik per foto */
     interval: number;
   };
+  /** Rekening pembayaran default semua event */
+  payment?: PaymentInfo;
   /** true setelah data awal event dimasukkan ke database */
   eventsInitialized?: boolean;
 };

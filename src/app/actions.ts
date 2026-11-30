@@ -3,9 +3,10 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { randomInt, randomUUID } from "crypto";
-import { eventStatus, getCategory, jerseySizes, bloodTypes, showField } from "@/content/site";
+import { eventStatus, getCategory, jerseySizes, bloodTypes, showField, citizenKeys, priceFor, type Citizenship } from "@/content/site";
 import { getAllEvents, getEventBySlug } from "@/lib/events";
 import { cleanEvent, slugify } from "@/lib/event-input";
+import { cleanPayment } from "@/lib/payment";
 import { assignAllBibs, assignBib } from "@/lib/bib";
 import { timingLogin } from "@/lib/timing-auth";
 import { db, type NewTiming, type RegStatus, type TimingPoint } from "@/lib/db";
@@ -57,8 +58,27 @@ export async function registerAction(_prev: FormState, fd: FormData): Promise<Fo
   };
 
   const errs: Record<string, string> = {};
-  if (f.full_name.length < 3) errs.full_name = "Isi nama lengkap sesuai KTP.";
   const show = (k: Parameters<typeof showField>[1]) => showField(event, k);
+  // Kewarganegaraan & identitas (untuk SIMAKSI taman nasional)
+  const wn: Citizenship = event.wna && str(fd, "wn") === "WNA" ? "WNA" : "WNI";
+  const country = wn === "WNA" ? str(fd, "country").slice(0, 60) : "";
+  // WNA boleh nomor luar negeri: tulis dengan kode negara (+60…). Nomor diawali 0 dianggap nomor Indonesia.
+  const intlPhone = (raw: string) => (raw.trim().startsWith("+") ? raw.replace(/\D/g, "") : normalizePhone(raw));
+  if (wn === "WNA") {
+    f.phone = intlPhone(str(fd, "phone"));
+    f.emergency_phone = intlPhone(str(fd, "emergency_phone"));
+  }
+  const phoneOk = (p: string) => (wn === "WNA" ? /^[1-9]\d{7,14}$/.test(p) : /^62\d{8,13}$/.test(p));
+  let idNumber = show("identity") ? str(fd, "id_number").toUpperCase().replace(/\s+/g, "").slice(0, 30) : "";
+  if (f.full_name.length < 3) errs.full_name = wn === "WNA" ? "Isi nama lengkap sesuai paspor." : "Isi nama lengkap sesuai KTP.";
+  if (event.wna && !["WNI", "WNA"].includes(str(fd, "wn"))) errs.wn = "Pilih kewarganegaraan.";
+  if (wn === "WNA" && country.length < 2) errs.country = "Isi negara asal.";
+  if (show("identity")) {
+    if (wn === "WNI") {
+      idNumber = idNumber.replace(/\D/g, "");
+      if (!/^\d{16}$/.test(idNumber)) errs.id_number = "NIK harus 16 angka (lihat KTP).";
+    } else if (!/^[A-Z0-9]{5,20}$/.test(idNumber)) errs.id_number = "Nomor paspor tidak valid.";
+  }
   if (!show("bib_name")) f.bib_name = "";
   if (!show("community")) f.community = "";
   if (!show("jersey_size")) f.jersey_size = "";
@@ -82,19 +102,22 @@ export async function registerAction(_prev: FormState, fd: FormData): Promise<Fo
       errs.birth_date = `Usia maksimal peserta ${cat.name} adalah ${cat.maxAge} tahun (usiamu ${age}).`;
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) errs.email = "Email tidak valid.";
-  if (!/^62\d{8,13}$/.test(f.phone)) errs.phone = "Nomor WhatsApp tidak valid.";
+  if (!phoneOk(f.phone)) errs.phone = wn === "WNA" ? "Invalid WhatsApp number — include country code, e.g. +60 12 345 6789." : "Nomor WhatsApp tidak valid.";
   if (!f.city) errs.city = "Isi kota asal.";
   if (show("jersey_size") && !jerseySizes.includes(f.jersey_size)) errs.jersey_size = "Pilih ukuran jersey.";
   if (show("blood_type") && !bloodTypes.includes(f.blood_type)) errs.blood_type = "Pilih golongan darah.";
   if (show("emergency")) {
     if (!f.emergency_name) errs.emergency_name = "Isi nama kontak darurat.";
-    if (!/^62\d{8,13}$/.test(f.emergency_phone)) errs.emergency_phone = "Nomor kontak darurat tidak valid.";
+    if (!phoneOk(f.emergency_phone)) errs.emergency_phone = "Nomor kontak darurat tidak valid.";
     else if (f.emergency_phone === f.phone) errs.emergency_phone = "Kontak darurat harus nomor orang lain.";
     if (!f.emergency_relation) errs.emergency_relation = "Isi hubungan (mis. istri, ayah, teman).";
   }
 
   // Pertanyaan tambahan khusus event
   const answers: Record<string, string> = {};
+  if (event.wna) answers[citizenKeys.wn] = wn;
+  if (country) answers[citizenKeys.country] = country;
+  if (idNumber) answers[citizenKeys.id] = idNumber;
   for (const x of event.form?.extra ?? []) {
     const key = `x_${x.id}`;
     let val = str(fd, key).slice(0, x.type === "textarea" ? 2000 : 500);
@@ -133,7 +156,8 @@ export async function registerAction(_prev: FormState, fd: FormData): Promise<Fo
   const counts = await db.countActive(event.slug);
   if ((counts[cat.id] ?? 0) >= cat.quota) return { error: `Maaf, kuota ${cat.name} sudah penuh.`, values };
 
-  const unique = cat.price > 0 ? randomInt(101, 999) : 0;
+  const price = priceFor(cat, wn);
+  const unique = price > 0 ? randomInt(101, 999) : 0;
   let code = "";
   for (let i = 0; i < 5; i++) {
     code = makeCode();
@@ -147,9 +171,9 @@ export async function registerAction(_prev: FormState, fd: FormData): Promise<Fo
     code,
     event_slug: event.slug,
     category_id: cat.id,
-    price: cat.price,
+    price,
     unique_code: unique,
-    amount: cat.price + unique,
+    amount: price + unique,
   });
 
   revalidatePath(`/event/${event.slug}`);
@@ -302,6 +326,32 @@ export async function saveHeroSettingsAction(fd: FormData) {
   revalidatePath("/admin/pengaturan");
 }
 
+export async function savePaymentSettingsAction(_prev: EventFormState, fd: FormData): Promise<EventFormState> {
+  await requireAdmin();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(fd.get("data") ?? "{}"));
+  } catch {
+    return { error: "Data form rusak, coba muat ulang halaman." };
+  }
+  const cleaned = cleanPayment(raw);
+  let payment = cleaned.payment;
+  if (cleaned.errors.length) return { error: "Periksa kembali data rekening.", errors: cleaned.errors };
+  try {
+    const qris = await uploadImage(fd, "qrisFile");
+    if (qris) payment = { accounts: [], note: "", ...payment, qris };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Gagal upload QRIS." };
+  }
+  if (!payment) return { error: "Isi minimal 1 rekening atau QRIS." };
+  const s = await db.getSettings();
+  s.payment = payment;
+  await db.saveSettings(s);
+  revalidatePath("/admin/pengaturan");
+  revalidatePath("/cek", "layout");
+  redirect("/admin/pengaturan?rekening=1#rekening");
+}
+
 /* ---------------- EVENT (admin) ---------------- */
 
 export type EventFormState = { error?: string; errors?: string[]; savedSlug?: string };
@@ -373,6 +423,10 @@ export async function saveEventAction(_prev: EventFormState, fd: FormData): Prom
     if (routeImg && event.route) event.route.image = routeImg;
     const bibBg = await uploadImage(fd, "bibFile");
     if (bibBg && event.bibDesign) event.bibDesign.bg = bibBg;
+    if (raw.payment) {
+      const qris = await uploadImage(fd, "qrisFile");
+      if (qris) event.payment = { accounts: [], note: "", ...event.payment, qris };
+    }
     for (const [i, sp] of (event.sponsors ?? []).entries()) {
       const logo = await uploadImage(fd, `sponsorFile${i}`);
       if (logo) sp.logo = logo;

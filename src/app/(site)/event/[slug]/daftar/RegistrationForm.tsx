@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { registerAction, type FormState } from "@/app/actions";
-import type { ExtraField, OptionalField, RegForm } from "@/content/site";
+import type { Citizenship, ExtraField, OptionalField, RegForm } from "@/content/site";
+import { rupiah } from "@/lib/format";
 
 type Props = {
   eventSlug: string;
@@ -11,11 +12,15 @@ type Props = {
   bloodTypes: string[];
   rules: string[];
   form?: RegForm;
+  /** Event menerima WNA → tampil pilihan kewarganegaraan */
+  wna?: boolean;
+  prices: Record<Citizenship, number>;
 };
 
-export function RegistrationForm({ eventSlug, categoryId, jerseySizes, bloodTypes, rules, form }: Props) {
+export function RegistrationForm({ eventSlug, categoryId, jerseySizes, bloodTypes, rules, form, wna, prices }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(registerAction, {});
   const v = state.values ?? {};
+  const [wn, setWn] = useState<Citizenship>(v.wn === "WNA" ? "WNA" : "WNI");
   const fe = state.fieldErrors ?? {};
   const show = (f: OptionalField) => !form?.hidden?.includes(f);
   const extra = form?.extra ?? [];
@@ -85,7 +90,38 @@ export function RegistrationForm({ eventSlug, categoryId, jerseySizes, bloodType
 
       <fieldset className="card space-y-4 p-6">
         <legend className="font-display -ml-1 px-1 text-xl font-bold">Identitas</legend>
-        {field("full_name", "Nama lengkap", { required: true, autoComplete: "name" })}
+        {wna && (
+          <div>
+            <span className="label">Kewarganegaraan / Citizenship</span>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                ["WNI", "WNI", "Warga Negara Indonesia"],
+                ["WNA", "WNA", "Foreign citizen"],
+              ] as const).map(([val, title, sub]) => (
+                <label
+                  key={val}
+                  className={`cursor-pointer rounded-xl border-2 p-3 text-sm transition ${wn === val ? "border-ember bg-ember/5" : "border-ink/10 hover:border-ink/25"}`}
+                >
+                  <input type="radio" name="wn" value={val} checked={wn === val} onChange={() => setWn(val)} className="sr-only" />
+                  <span className="block font-semibold">{title}</span>
+                  <span className="block text-xs text-ink/55">{sub}</span>
+                  <span className="mt-1 block font-display text-lg font-bold">{rupiah(prices[val])}</span>
+                </label>
+              ))}
+            </div>
+            {err("wn")}
+          </div>
+        )}
+        {field("full_name", wn === "WNA" ? "Nama lengkap (sesuai paspor)" : "Nama lengkap (sesuai KTP)", { required: true, autoComplete: "name" })}
+        {(wn === "WNA" || show("identity")) && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {wn === "WNA" && field("country", "Negara asal / Country", { required: true, placeholder: "mis. Malaysia", autoComplete: "country-name" })}
+            {show("identity") &&
+              (wn === "WNA"
+                ? field("id_number", "Nomor paspor / Passport number", { required: true, autoCapitalize: "characters", maxLength: 20 }, "Untuk pengurusan SIMAKSI taman nasional.")
+                : field("id_number", "NIK (nomor KTP)", { required: true, inputMode: "numeric", maxLength: 16, minLength: 16, pattern: "\\d{16}", placeholder: "16 angka" }, "Untuk pengurusan SIMAKSI taman nasional."))}
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           {show("bib_name") && field("bib_name", "Nama di BIB", { required: true, maxLength: 12, placeholder: "mis. DENI" }, "Maks. 12 karakter, tampil di nomor dada.")}
           {select("gender", "Jenis kelamin", [{ value: "L", label: "Laki-laki" }, { value: "P", label: "Perempuan" }])}
@@ -100,7 +136,9 @@ export function RegistrationForm({ eventSlug, categoryId, jerseySizes, bloodType
       <fieldset className="card space-y-4 p-6">
         <legend className="font-display -ml-1 px-1 text-xl font-bold">Kontak</legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          {field("phone", "Nomor WhatsApp", { required: true, inputMode: "tel", placeholder: "08xxxxxxxxxx", autoComplete: "tel" }, "Dipakai untuk cek status & info event.")}
+          {wn === "WNA"
+            ? field("phone", "WhatsApp number", { required: true, inputMode: "tel", placeholder: "+60 12 345 6789", autoComplete: "tel" }, "Sertakan kode negara / include country code.")
+            : field("phone", "Nomor WhatsApp", { required: true, inputMode: "tel", placeholder: "08xxxxxxxxxx", autoComplete: "tel" }, "Dipakai untuk cek status & info event.")}
           {field("email", "Email", { type: "email", required: true, autoComplete: "email" })}
         </div>
       </fieldset>
@@ -135,7 +173,7 @@ export function RegistrationForm({ eventSlug, categoryId, jerseySizes, bloodType
           <legend className="font-display -ml-1 px-1 text-xl font-bold">Kontak darurat</legend>
           <div className="grid gap-4 sm:grid-cols-3">
             {field("emergency_name", "Nama", { required: true })}
-            {field("emergency_phone", "Nomor HP", { required: true, inputMode: "tel", placeholder: "08xxxxxxxxxx" })}
+            {field("emergency_phone", "Nomor HP", { required: true, inputMode: "tel", placeholder: wn === "WNA" ? "+60… / 08…" : "08xxxxxxxxxx" })}
             {field("emergency_relation", "Hubungan", { required: true, placeholder: "mis. Istri" })}
           </div>
         </fieldset>

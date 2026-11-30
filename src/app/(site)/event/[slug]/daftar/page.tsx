@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { bloodTypes, eventStatus, getCategory, jerseySizes } from "@/content/site";
+import { bloodTypes, eventStatus, getCategory, jerseySizes, priceFor } from "@/content/site";
 import { getEventBySlug } from "@/lib/events";
 import { db } from "@/lib/db";
 import { rupiah } from "@/lib/format";
@@ -40,6 +40,8 @@ export default async function DaftarPage({ params, searchParams }: PageProps<"/e
               bloodTypes={bloodTypes}
               rules={e.rules}
               form={e.form}
+              wna={e.wna}
+              prices={{ WNI: priceFor(cat, "WNI"), WNA: priceFor(cat, "WNA") }}
             />
           )}
         </div>
@@ -56,7 +58,14 @@ export default async function DaftarPage({ params, searchParams }: PageProps<"/e
               <Row k="Cut-off" v={`${cat.cutoffHours} jam`} />
               <Row k="Sisa kuota" v={`${left} slot`} />
               <div className="border-t border-ink/10 pt-3">
-                <Row k="Biaya" v={rupiah(cat.price)} bold />
+                {e.wna && priceFor(cat, "WNA") !== cat.price ? (
+                  <>
+                    <Row k="Biaya WNI" v={rupiah(cat.price)} bold />
+                    <div className="mt-2"><Row k="Biaya WNA" v={rupiah(priceFor(cat, "WNA"))} bold /></div>
+                  </>
+                ) : (
+                  <Row k="Biaya" v={rupiah(cat.price)} bold />
+                )}
                 <p className="mt-2 text-xs text-ink/50">+ kode unik 3 digit untuk memudahkan verifikasi transfer.</p>
               </div>
             </dl>

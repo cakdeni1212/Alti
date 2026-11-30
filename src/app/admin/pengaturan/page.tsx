@@ -1,17 +1,22 @@
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { tanggalJam } from "@/lib/format";
-import { defaultHeroPhoto } from "@/content/site";
+import { defaultHeroPhoto, isExamplePayment } from "@/content/site";
+import { paymentFor } from "@/lib/payment";
 import { deleteHeroPhotoAction, moveHeroPhotoAction } from "@/app/actions";
 import { AdminBar } from "../AdminBar";
 import { PhotoUploader } from "./PhotoUploader";
 import { HeroSettingsForm } from "./HeroSettingsForm";
+import { PaymentSettingsForm } from "./PaymentSettingsForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function PengaturanPage() {
+export default async function PengaturanPage({ searchParams }: PageProps<"/admin/pengaturan">) {
   await requireAdmin();
+  const { rekening } = await searchParams;
   const s = await db.getSettings();
+  const current = await paymentFor(null);
+  const example = isExamplePayment(current);
   const photos = s.hero.photos;
   const previewSrc = photos[0] ? `/api/media/${photos[0].name}` : defaultHeroPhoto.src;
 
@@ -20,7 +25,21 @@ export default async function PengaturanPage() {
       <AdminBar />
       <div className="mx-auto max-w-5xl px-5 py-8">
         <p className="eyebrow">Pengaturan</p>
-        <h1 className="mt-1 text-4xl font-bold">Foto background beranda</h1>
+        <h1 id="rekening" className="mt-1 scroll-mt-24 text-4xl font-bold">Rekening pembayaran</h1>
+        <p className="mt-1 max-w-2xl text-ink/60">
+          Rekening tujuan transfer yang tampil ke peserta setelah mendaftar. Berlaku untuk semua event, kecuali event yang diatur
+          rekening khusus di menu Edit event.
+        </p>
+        {example && (
+          <p className="mt-4 max-w-2xl rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+            ⚠️ Website masih menampilkan <b>rekening contoh</b>. Isi rekening resmi panitia sebelum link pendaftaran disebar.
+          </p>
+        )}
+        <section className="card mt-6 p-6">
+          <PaymentSettingsForm initial={example ? undefined : s.payment} saved={rekening === "1"} />
+        </section>
+
+        <h2 className="mt-14 text-4xl font-bold">Foto background beranda</h2>
         <p className="mt-1 max-w-2xl text-ink/60">
           Foto tampil samar di belakang warna banner halaman utama. Kalau lebih dari satu, foto akan bergantian otomatis.
         </p>

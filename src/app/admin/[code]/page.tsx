@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCategory } from "@/content/site";
+import { citizenOf, getCategory } from "@/content/site";
 import { getEventBySlug } from "@/lib/events";
 import { db, statusLabel, type RegStatus } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
@@ -26,6 +26,7 @@ export default async function AdminDetail({ params }: PageProps<"/admin/[code]">
   const event = await getEventBySlug(r.event_slug, true);
   const cat = event && getCategory(event, r.category_id);
   const isPdf = r.proof_path?.endsWith(".pdf");
+  const cz = citizenOf(r.answers);
   const age = ageOn(r.birth_date, event?.date ? new Date(event.date) : new Date());
 
   return (
@@ -46,6 +47,8 @@ export default async function AdminDetail({ params }: PageProps<"/admin/[code]">
               <h2 className="text-2xl font-bold">Data peserta</h2>
               <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 {r.bib_name && <D k="Nama BIB" v={r.bib_name} />}
+                {event?.wna && <D k="Kewarganegaraan" v={cz.wn === "WNA" ? `WNA — ${cz.country}` : "WNI"} />}
+                {cz.idNumber && <D k={cz.wn === "WNA" ? "No. paspor" : "NIK"} v={<span className="font-mono">{cz.idNumber}</span>} />}
                 <D k="Jenis kelamin" v={r.gender === "L" ? "Laki-laki" : "Perempuan"} />
                 <D k="Tanggal lahir" v={`${tanggal(r.birth_date)} (${age} th)`} />
                 <D k="Kota" v={r.city} />

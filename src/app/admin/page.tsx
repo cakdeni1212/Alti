@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getCategory } from "@/content/site";
+import { getCategory, citizenOf } from "@/content/site";
 import { getAllEvents } from "@/lib/events";
 import { db, statusLabel, type RegStatus } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
@@ -150,7 +150,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   <td className="whitespace-nowrap px-4 py-3 font-display text-lg font-bold">{r.bib ?? <span className="text-sm font-normal text-ink/35">—</span>}</td>
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{r.code}</td>
                   <td className="px-4 py-3">
-                    <div className="font-medium">{r.full_name}</div>
+                    <div className="font-medium">
+                      {r.full_name}
+                      {citizenOf(r.answers).wn === "WNA" && <span className="chip ml-2 bg-dusk/10 px-1.5 py-0.5 text-[10px] text-dusk">WNA · {citizenOf(r.answers).country}</span>}
+                    </div>
                     <div className="text-xs text-ink/50">{r.city} · {r.phone}</div>
                   </td>
                   <td className="px-4 py-3">{getCategory(event, r.category_id)?.name ?? r.category_id}</td>

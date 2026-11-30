@@ -1,6 +1,7 @@
 import "server-only";
 import { optionalFields, sponsorTiers, type Category, type EventItem, type ExtraField, type OptionalField } from "@/content/site";
 import { tanggal } from "@/lib/format";
+import { cleanPayment } from "@/lib/payment";
 
 export function slugify(s: string) {
   return s
@@ -72,6 +73,8 @@ export function cleanEvent(raw: Record<string, unknown>): { event?: EventItem; e
     const cutoffHours = num(c.cutoffHours || 0);
     const price = num(c.price);
     if (!(price >= 0)) errors.push(`${label}: biaya tidak valid.`);
+    const priceWna = raw.wna === true ? optNum(c.priceWna) : undefined;
+    if (priceWna !== undefined && !(priceWna >= 0)) errors.push(`${label}: biaya WNA tidak valid.`);
     const quota = num(c.quota);
     if (!(quota >= 1) || !Number.isInteger(quota)) errors.push(`${label}: kuota minimal 1 (angka bulat).`);
     const minAge = optNum(c.minAge);
@@ -94,6 +97,7 @@ export function cleanEvent(raw: Record<string, unknown>): { event?: EventItem; e
       ...(minAge !== undefined ? { minAge } : {}),
       ...(maxAge !== undefined ? { maxAge } : {}),
       price: Math.round(price),
+      ...(priceWna !== undefined ? { priceWna: Math.round(priceWna) } : {}),
       quota,
       description: txt(c.description, 600),
       facilities: (Array.isArray(c.facilities) ? c.facilities : [])
@@ -175,6 +179,8 @@ export function cleanEvent(raw: Record<string, unknown>): { event?: EventItem; e
     .filter((c) => c.name);
 
   const sponsors = cleanSponsors(raw.sponsors, errors);
+  const pay = raw.payment ? cleanPayment(raw.payment) : { errors: [] as string[] };
+  errors.push(...pay.errors);
 
   if (errors.length) return { errors };
 
@@ -199,6 +205,8 @@ export function cleanEvent(raw: Record<string, unknown>): { event?: EventItem; e
     ...(bibPrefix ? { bibPrefix } : {}),
     bibDesign: cleanBibDesign(raw.bibDesign),
     sponsors,
+    ...(raw.wna === true ? { wna: true } : {}),
+    ...(pay.payment ? { payment: pay.payment } : {}),
     timing: { ...(pin ? { pin } : {}), checkpoints: timingCps },
     ...(route ? { route } : {}),
   };
