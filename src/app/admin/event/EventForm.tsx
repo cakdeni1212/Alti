@@ -82,6 +82,8 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     payHours: String(event?.registration.payHours ?? 24),
     waitlist: event?.registration.waitlist === true,
     waitlistMax: s(event?.registration.waitlistMax),
+    paidTitle: event?.paidMessage?.title ?? "",
+    paidBody: event?.paidMessage?.body ?? "",
     published: event?.published !== false,
     wna: event?.wna === true,
     ownPayment: Boolean(event?.payment),
@@ -157,6 +159,8 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
       payHours: f.payHours,
       waitlist: f.waitlist,
       waitlistMax: f.waitlistMax,
+      paidTitle: f.paidTitle,
+      paidBody: f.paidBody,
       published: f.published,
       wna: f.wna,
       payment: f.ownPayment ? pay : null,
@@ -296,6 +300,29 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
             )}
           </div>
         )}
+        <div className="rounded-xl border border-ink/10 bg-sand/50 p-4">
+          <p className="text-sm font-semibold">Pesan setelah pembayaran terverifikasi</p>
+          <p className="mb-3 text-xs text-ink/55">
+            Tampil di halaman cek pendaftaran peserta yang sudah lunas. Kosongkan untuk memakai teks bawaan. Bisa pakai{" "}
+            <code>{"{nama}"}</code> <code>{"{kategori}"}</code> <code>{"{bib}"}</code> <code>{"{kumpul}"}</code>; link https://… otomatis bisa diklik
+            (mis. link grup WA peserta).
+          </p>
+          <div className="space-y-3">
+            <Field label="Judul">
+              <input className="input" maxLength={80} value={f.paidTitle} onChange={(e) => set("paidTitle", e.target.value)} placeholder="Kamu resmi terdaftar ✅" />
+            </Field>
+            <Field label="Isi pesan">
+              <textarea
+                className="input"
+                rows={5}
+                maxLength={2000}
+                value={f.paidBody}
+                onChange={(e) => set("paidBody", e.target.value)}
+                placeholder={"Pembayaran sudah diverifikasi. Info pengambilan race pack dan technical meeting akan dikabarkan via WhatsApp dan Instagram.\n\nKumpul {kumpul}. Sampai jumpa di jalur!"}
+              />
+            </Field>
+          </div>
+        </div>
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ember" checked={f.published} onChange={(e) => set("published", e.target.checked)} />
           <span><b>Tampilkan di website</b><br /><span className="text-ink/55">Hilangkan centang untuk menyimpan sebagai draft.</span></span>

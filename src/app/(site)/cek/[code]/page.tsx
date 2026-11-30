@@ -35,6 +35,12 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
   const cat = event && getCategory(event, reg.category_id);
   const payment = await paymentFor(event);
   const { contact } = await getProfile();
+  const fill = (t?: string) =>
+    (t ?? "")
+      .replaceAll("{nama}", reg.bib_name || reg.full_name)
+      .replaceAll("{kategori}", cat?.name ?? "")
+      .replaceAll("{bib}", reg.bib ?? "-")
+      .replaceAll("{kumpul}", event ? [event.gatherTime, event.meetingPoint].filter(Boolean).join(" di ") : "");
   const needsPayment = reg.status === "pending" || reg.status === "rejected";
   const deadline = event ? payDeadline(reg, event) : null;
   const expired = event ? isExpired(reg, event) : false;
@@ -154,15 +160,27 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
         </div>
       ) : reg.status === "paid" ? (
         <div className="card mt-6 p-6">
-          <h2 className="text-3xl font-bold">Kamu resmi terdaftar ✅</h2>
-          <p className="mt-2 text-ink/70">
-            Pembayaran sudah diverifikasi{reg.verified_at ? ` pada ${tanggalJam(reg.verified_at)}` : ""}. Info pengambilan race pack dan
-            technical meeting akan dikabarkan via WhatsApp dan Instagram @{contact.instagram}.
-          </p>
-          {event && (
-            <p className="mt-4 text-sm text-ink/60">
-              Kumpul {event.gatherTime} di {event.meetingPoint}. Sampai jumpa di jalur!
-            </p>
+          <h2 className="text-3xl font-bold">{fill(event?.paidMessage?.title) || "Kamu resmi terdaftar ✅"}</h2>
+          {event?.paidMessage?.body ? (
+            <div className="mt-2 space-y-3 text-ink/70">
+              {fill(event.paidMessage.body)
+                .split(/\n{2,}/)
+                .map((para, i) => (
+                  <p key={i} className="whitespace-pre-line">{linkify(para)}</p>
+                ))}
+            </div>
+          ) : (
+            <>
+              <p className="mt-2 text-ink/70">
+                Pembayaran sudah diverifikasi{reg.verified_at ? ` pada ${tanggalJam(reg.verified_at)}` : ""}. Info pengambilan race pack dan
+                technical meeting akan dikabarkan via WhatsApp{contact.instagram ? ` dan Instagram @${contact.instagram}` : ""}.
+              </p>
+              {event && (
+                <p className="mt-4 text-sm text-ink/60">
+                  Kumpul {event.gatherTime} di {event.meetingPoint}. Sampai jumpa di jalur!
+                </p>
+              )}
+            </>
           )}
         </div>
       ) : (
@@ -237,5 +255,18 @@ function Item({ k, v }: { k: string; v: string }) {
       <dt className="text-ink/55">{k}</dt>
       <dd className="font-medium">{v}</dd>
     </div>
+  );
+}
+
+/** Ubah teks https://… menjadi link yang bisa diklik */
+function linkify(text: string) {
+  return text.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
+    /^https?:\/\//.test(part) ? (
+      <a key={i} href={part} target="_blank" rel="noreferrer" className="break-all font-semibold text-ember underline">
+        {part}
+      </a>
+    ) : (
+      part
+    ),
   );
 }

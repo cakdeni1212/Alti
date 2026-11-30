@@ -205,6 +205,8 @@ export type EventItem = {
   wna?: boolean;
   /** Rekening khusus event ini (kosong = pakai rekening di Pengaturan) */
   payment?: PaymentInfo;
+  /** Pesan untuk peserta setelah pembayaran diverifikasi (kosong = teks bawaan) */
+  paidMessage?: { title?: string; body?: string };
   /** Sponsor & partner event (tampil di halaman event & BIB) */
   sponsors?: Sponsor[];
   /** Pengaturan timing: PIN panitia scan & daftar checkpoint */

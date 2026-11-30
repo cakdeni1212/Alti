@@ -212,6 +212,9 @@ export function cleanEvent(raw: Record<string, unknown>): { event?: EventItem; e
     rules,
     faq,
     form: { hidden, extra },
+    ...(txt(raw.paidTitle, 80) || txt(raw.paidBody, 2000)
+      ? { paidMessage: { title: txt(raw.paidTitle, 80) || undefined, body: txt(raw.paidBody, 2000) || undefined } }
+      : {}),
     ...(bibPrefix ? { bibPrefix } : {}),
     bibDesign: cleanBibDesign(raw.bibDesign),
     sponsors,
