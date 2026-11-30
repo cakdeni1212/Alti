@@ -59,6 +59,9 @@ export default async function Home() {
                 </span>
               )}
               {featuredOpen && fq?.almost ? <span className="chip bg-amber-300 text-amber-950">🔥 Sisa {fq.almost} slot</span> : null}
+              {fq?.soldOut && featured.registration.waitlist && (
+                <span className="chip bg-white/90 text-violet-900">Waiting list dibuka{fq.waitingTotal ? ` · ${fq.waitingTotal} antre` : ""}</span>
+              )}
             </p>
             <h1 className="mt-5 max-w-3xl text-5xl font-extrabold uppercase leading-[0.95] md:text-7xl">
               {featured.title}
@@ -66,7 +69,7 @@ export default async function Home() {
             <p className="mt-5 max-w-xl text-base text-white/85 md:text-lg">{featured.subtitle}. {featured.location}.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href={`/event/${featured.slug}`} className="btn-light px-6 py-3 text-base">
-                {featuredOpen ? "Daftar sekarang" : "Lihat event"}
+                {featuredOpen ? "Daftar sekarang" : fq?.soldOut && featured.registration.waitlist ? "Daftar waiting list" : "Lihat event"}
               </Link>
               <Link href={`/event/${featured.slug}#${featured.route ? "info-rute" : "rute"}`} className="btn-ghost-light px-6 py-3 text-base">
                 {featured.route ? "Lihat rute" : "Lihat kategori"}
@@ -122,7 +125,7 @@ export default async function Home() {
         </div>
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {shownEvents.map((e) => (
-            <EventCard key={e.slug} e={e} soldOut={quotas.get(e.slug)?.soldOut} almost={quotas.get(e.slug)?.almost} />
+            <EventCard key={e.slug} e={e} soldOut={quotas.get(e.slug)?.soldOut} almost={quotas.get(e.slug)?.almost} waiting={quotas.get(e.slug)?.waitingTotal} />
           ))}
         </div>
       </section>

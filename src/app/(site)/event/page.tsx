@@ -55,7 +55,7 @@ export default async function EventPage({ searchParams }: PageProps<"/event">) {
         ) : (
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {list.map((e) => (
-              <EventCard key={e.slug} e={e} soldOut={quotas.get(e.slug)?.soldOut} almost={quotas.get(e.slug)?.almost} />
+              <EventCard key={e.slug} e={e} soldOut={quotas.get(e.slug)?.soldOut} almost={quotas.get(e.slug)?.almost} waiting={quotas.get(e.slug)?.waitingTotal} />
             ))}
           </div>
         )}

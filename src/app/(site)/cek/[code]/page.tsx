@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCategory, site } from "@/content/site";
 import { paymentFor } from "@/lib/payment";
-import { isExpired, payDeadline, quotaFor } from "@/lib/quota";
+import { isExpired, payDeadline, quotaFor, waitlistPosition } from "@/lib/quota";
 import { Countdown } from "./Countdown";
 import { getEventBySlug } from "@/lib/events";
 import { db, statusLabel, type RegStatus } from "@/lib/db";
@@ -22,6 +22,7 @@ const statusStyle: Record<RegStatus, string> = {
   uploaded: "bg-sky-100 text-sky-900",
   paid: "bg-emerald-100 text-emerald-900",
   rejected: "bg-red-100 text-red-900",
+  waitlist: "bg-violet-100 text-violet-900",
 };
 
 export default async function StatusPage({ params, searchParams }: PageProps<"/cek/[code]">) {
@@ -36,11 +37,21 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
   const deadline = event ? payDeadline(reg, event) : null;
   const expired = event ? isExpired(reg, event) : false;
   const slotGone = expired && event ? ((await quotaFor(event)).left[reg.category_id] ?? 0) <= 0 : false;
+  const isWait = reg.status === "waitlist";
+  const queueNo = isWait ? waitlistPosition(reg, await db.list(reg.event_slug)) : 0;
   const maskedPhone = reg.phone.slice(0, 4) + "••••" + reg.phone.slice(-3);
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-10">
-      {baru && (
+      {baru && isWait && (
+        <div className="mb-6 rounded-2xl bg-violet-50 p-5 ring-1 ring-violet-200">
+          <p className="font-semibold text-violet-900">Kamu masuk waiting list 🙌</p>
+          <p className="mt-1 text-sm text-violet-800">
+            Kuota sudah penuh, tapi datamu tersimpan. Screenshot halaman ini — panitia akan menghubungi via WhatsApp jika ada slot kosong.
+          </p>
+        </div>
+      )}
+      {baru && !isWait && (
         <div className="mb-6 rounded-2xl bg-emerald-50 p-5 ring-1 ring-emerald-200">
           <p className="font-semibold text-emerald-900">Pendaftaran tersimpan! 🎉</p>
           <p className="mt-1 text-sm text-emerald-800">
@@ -48,7 +59,7 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
           </p>
         </div>
       )}
-      <Steps current={reg.status === "paid" ? 4 : 3} />
+      {!isWait && <Steps current={reg.status === "paid" ? 4 : 3} />}
 
       {deadline && !expired && (
         <div className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200">
@@ -120,7 +131,26 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
         </div>
       )}
 
-      {reg.status === "paid" ? (
+      {isWait ? (
+        <div className="card mt-6 overflow-hidden">
+          <div className="grid gap-6 p-6 sm:grid-cols-[auto_1fr] sm:items-center">
+            <div className="rounded-2xl bg-ink px-8 py-6 text-center text-white">
+              <div className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">Nomor antrean</div>
+              <div className="font-display text-7xl font-extrabold leading-none text-ember">#{queueNo}</div>
+              <div className="mt-1 text-xs text-white/60">{cat?.name}</div>
+            </div>
+            <div>
+              <h2 className="text-3xl font-bold">Kamu di waiting list</h2>
+              <ul className="mt-3 space-y-2 text-sm text-ink/70">
+                <li>• <b>Belum perlu membayar.</b> Jangan transfer apa pun sekarang.</li>
+                <li>• Jika ada peserta batal / tidak membayar, slot ditawarkan berurutan mulai antrean #1.</li>
+                <li>• Panitia akan menghubungi WhatsApp kamu ({maskedPhone}). Setelah dapat slot, halaman ini menampilkan cara pembayaran.</li>
+              </ul>
+              {queueNo > 1 && <p className="mt-3 text-xs text-ink/50">Ada {queueNo - 1} orang di depanmu.</p>}
+            </div>
+          </div>
+        </div>
+      ) : reg.status === "paid" ? (
         <div className="card mt-6 p-6">
           <h2 className="text-3xl font-bold">Kamu resmi terdaftar ✅</h2>
           <p className="mt-2 text-ink/70">

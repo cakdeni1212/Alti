@@ -80,6 +80,8 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     registrationOpen: event?.registration.open ?? true,
     closesAt: event?.registration.closesAt ?? "",
     payHours: String(event?.registration.payHours ?? 24),
+    waitlist: event?.registration.waitlist === true,
+    waitlistMax: s(event?.registration.waitlistMax),
     published: event?.published !== false,
     wna: event?.wna === true,
     ownPayment: Boolean(event?.payment),
@@ -153,6 +155,8 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
       registrationOpen: f.registrationOpen,
       closesAt: f.closesAt,
       payHours: f.payHours,
+      waitlist: f.waitlist,
+      waitlistMax: f.waitlistMax,
       published: f.published,
       wna: f.wna,
       payment: f.ownPayment ? pay : null,
@@ -269,6 +273,27 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
             <Field label="Batas waktu bayar (jam)" hint="Belum upload bukti transfer lewat dari ini → slot dilepas untuk orang lain. 0 = tanpa batas.">
               <input className="input" inputMode="numeric" value={f.payHours} onChange={(e) => set("payHours", e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="24" />
             </Field>
+          </div>
+        )}
+        {f.registrationOpen && (
+          <div className="rounded-xl border border-ink/10 bg-sand/50 p-4">
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ember" checked={f.waitlist} onChange={(e) => set("waitlist", e.target.checked)} />
+              <span>
+                <b>Buka waiting list saat kuota penuh</b><br />
+                <span className="text-ink/55">
+                  Pendaftar setelah kuota penuh tetap bisa isi formulir, tanpa bayar, dan dapat nomor antrean. Jika ada slot kosong,
+                  tawarkan ke antrean teratas dari halaman detail peserta.
+                </span>
+              </span>
+            </label>
+            {f.waitlist && (
+              <div className="mt-3 sm:w-72">
+                <Field label="Maksimal antrean per kategori" hint="Kosongkan = tanpa batas">
+                  <input className="input" inputMode="numeric" value={f.waitlistMax} onChange={(e) => set("waitlistMax", e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="mis. 50" />
+                </Field>
+              </div>
+            )}
           </div>
         )}
         <label className="flex items-start gap-3 text-sm">

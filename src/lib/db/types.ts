@@ -1,6 +1,6 @@
 import type { EventItem, PaymentInfo } from "@/content/site";
 
-export type RegStatus = "pending" | "uploaded" | "paid" | "rejected";
+export type RegStatus = "pending" | "uploaded" | "paid" | "rejected" | "waitlist";
 
 /** Status lomba yang ditetapkan panitia (null = otomatis dari catatan waktu) */
 export type RaceStatus = "DNF" | "DNS" | "DQ";
@@ -24,11 +24,15 @@ export type TimingRecord = {
 
 export type NewTiming = Omit<TimingRecord, "id" | "created_at">;
 
+/** Kunci di `answers`: waktu panitia menawarkan slot ke peserta waiting list */
+export const OFFERED_KEY = "_ditawarkan";
+
 export const statusLabel: Record<RegStatus, string> = {
   pending: "Menunggu pembayaran",
   uploaded: "Menunggu verifikasi",
   paid: "Lunas / Terverifikasi",
   rejected: "Ditolak",
+  waitlist: "Waiting list",
 };
 
 export type Registration = {
@@ -109,7 +113,8 @@ export interface Store {
   deleteMedia(name: string): Promise<void>;
 
   readonly kind: "local" | "supabase";
-  create(r: NewRegistration): Promise<Registration>;
+  /** status bawaan "pending"; "waitlist" untuk pendaftar saat kuota penuh */
+  create(r: NewRegistration & { status?: RegStatus }): Promise<Registration>;
   getByCode(code: string): Promise<Registration | null>;
   list(eventSlug?: string): Promise<Registration[]>;
   /** Jumlah pendaftar aktif (selain ditolak) per kategori */
@@ -119,6 +124,8 @@ export interface Store {
   /** Mengembalikan isi file bukti (untuk admin) */
   readProof(path: string): Promise<{ body: ArrayBuffer; contentType: string } | null>;
   setStatus(code: string, status: RegStatus, note?: string): Promise<void>;
+  /** Waiting list → dapat slot: status jadi "pending", batas bayar dihitung dari sekarang */
+  offerSlot(code: string): Promise<void>;
   /** Hapus pendaftaran beserta file bukti transfernya (permanen) */
   deleteRegistration(code: string): Promise<void>;
 }

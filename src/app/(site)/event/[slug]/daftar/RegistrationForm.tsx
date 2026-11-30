@@ -15,9 +15,11 @@ type Props = {
   /** Event menerima WNA → tampil pilihan kewarganegaraan */
   wna?: boolean;
   prices: Record<Citizenship, number>;
+  /** kuota penuh → daftar sebagai waiting list */
+  waitlist?: boolean;
 };
 
-export function RegistrationForm({ eventSlug, categoryId, jerseySizes, bloodTypes, rules, form, wna, prices }: Props) {
+export function RegistrationForm({ eventSlug, categoryId, jerseySizes, bloodTypes, rules, form, wna, prices, waitlist }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(registerAction, {});
   const v = state.values ?? {};
   const [wn, setWn] = useState<Citizenship>(v.wn === "WNA" ? "WNA" : "WNI");
@@ -193,7 +195,7 @@ export function RegistrationForm({ eventSlug, categoryId, jerseySizes, bloodType
       </div>
 
       <button type="submit" disabled={pending} className="btn-primary w-full py-3.5 text-base">
-        {pending ? "Menyimpan…" : "Daftar & lanjut ke pembayaran →"}
+        {pending ? "Menyimpan…" : waitlist ? "Daftar waiting list →" : "Daftar & lanjut ke pembayaran →"}
       </button>
     </form>
   );

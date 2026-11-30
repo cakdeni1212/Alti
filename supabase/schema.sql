@@ -27,7 +27,7 @@ create table if not exists public.registrations (
   unique_code         integer not null default 0,
   amount              integer not null,
   status              text not null default 'pending'
-                      check (status in ('pending','uploaded','paid','rejected')),
+                      check (status in ('pending','uploaded','paid','rejected','waitlist')),
   proof_path          text,
   proof_uploaded_at   timestamptz,
   admin_note          text not null default '',
@@ -95,3 +95,8 @@ create table if not exists public.timing_records (
 );
 create index if not exists timing_event_idx on public.timing_records (event_slug, bib);
 alter table public.timing_records enable row level security;
+
+-- Waiting list (Nov 2026): izinkan status 'waitlist' di database yang sudah ada
+alter table public.registrations drop constraint if exists registrations_status_check;
+alter table public.registrations add constraint registrations_status_check
+  check (status in ('pending','uploaded','paid','rejected','waitlist'));

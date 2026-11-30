@@ -32,7 +32,7 @@ function DateBlock({ e }: { e: EventItem }) {
   );
 }
 
-export function EventCard({ e, soldOut, almost }: { e: EventItem; soldOut?: boolean; almost?: number | null }) {
+export function EventCard({ e, soldOut, almost, waiting }: { e: EventItem; soldOut?: boolean; almost?: number | null; waiting?: number }) {
   const st = eventStatus(e);
   const shown = displayStatus(st, soldOut);
   const badge = statusBadge[shown];
@@ -46,7 +46,9 @@ export function EventCard({ e, soldOut, almost }: { e: EventItem; soldOut?: bool
         style={e.poster ? { backgroundImage: `url("${e.poster}")` } : undefined}
       >
         <span className={`chip absolute right-3 top-3 ${badge.cls}`}>{badge.label}</span>
-        {shown === "open" && almost ? (
+        {shown === "soldout" && e.registration.waitlist ? (
+          <span className="chip absolute right-3 top-11 bg-white text-violet-900">Waiting list{waiting ? ` · ${waiting} antre` : " dibuka"}</span>
+        ) : shown === "open" && almost ? (
           <span className="chip absolute right-3 top-11 bg-amber-300 text-amber-950">🔥 Sisa {almost} slot</span>
         ) : null}
         <div className="absolute bottom-3 left-3">

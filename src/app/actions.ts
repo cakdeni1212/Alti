@@ -7,7 +7,7 @@ import { eventStatus, getCategory, jerseySizes, bloodTypes, showField, citizenKe
 import { getAllEvents, getEventBySlug } from "@/lib/events";
 import { cleanEvent, slugify } from "@/lib/event-input";
 import { cleanPayment } from "@/lib/payment";
-import { holdsSlot, isExpired, quotaFrom } from "@/lib/quota";
+import { isActiveEntry, isExpired, quotaFrom } from "@/lib/quota";
 import { assignAllBibs, assignBib } from "@/lib/bib";
 import { timingLogin } from "@/lib/timing-auth";
 import { db, type NewTiming, type RegStatus, type TimingPoint } from "@/lib/db";
@@ -149,14 +149,18 @@ export async function registerAction(_prev: FormState, fd: FormData): Promise<Fo
 
   const regs = await db.list(event.slug);
   // pendaftaran lama yang kedaluwarsa (tidak bayar) / ditolak tidak menghalangi daftar ulang
-  if (regs.some((r) => holdsSlot(r, event) && (r.email.toLowerCase() === f.email || r.phone === f.phone))) {
+  if (regs.some((r) => isActiveEntry(r, event) && (r.email.toLowerCase() === f.email || r.phone === f.phone))) {
     return {
       error: "Email atau nomor WhatsApp ini sudah terdaftar di event ini. Cek status pendaftaranmu di menu Cek Pendaftaran.",
       values,
     };
   }
 
-  if (quotaFrom(event, regs).left[cat.id] <= 0) return { error: `Maaf, kuota ${cat.name} sudah penuh.`, values };
+  // Kuota penuh → masuk waiting list (jika dibuka), tanpa bayar dulu
+  const quota = quotaFrom(event, regs);
+  const toWaitlist = quota.left[cat.id] <= 0;
+  if (toWaitlist && !quota.canWait[cat.id])
+    return { error: `Maaf, kuota ${cat.name}${quota.waiting[cat.id] ? " dan waiting list" : ""} sudah penuh.`, values };
 
   const price = priceFor(cat, wn);
   const unique = price > 0 ? randomInt(101, 999) : 0;
@@ -176,6 +180,7 @@ export async function registerAction(_prev: FormState, fd: FormData): Promise<Fo
     price,
     unique_code: unique,
     amount: price + unique,
+    ...(toWaitlist ? { status: "waitlist" as const } : {}),
   });
 
   revalidatePath("/");
@@ -208,6 +213,7 @@ export async function uploadProofAction(_prev: FormState, fd: FormData): Promise
   const reg = await db.getByCode(code);
   if (!reg) return { error: "Pendaftaran tidak ditemukan." };
   if (reg.status === "paid") return { error: "Pembayaran sudah terverifikasi." };
+  if (reg.status === "waitlist") return { error: "Kamu masih di waiting list — belum perlu membayar." };
   if (!(file instanceof File) || file.size === 0) return { error: "Pilih file bukti transfer dulu." };
   if (!ALLOWED.includes(file.type)) return { error: "Format harus JPG, PNG, WEBP, atau PDF." };
   if (file.size > 5 * 1024 * 1024) return { error: "Ukuran file maksimal 5 MB." };
@@ -256,6 +262,22 @@ export async function setStatusAction(fd: FormData) {
   revalidatePath("/admin");
   revalidatePath(`/admin/${code}`);
   revalidatePath(`/cek/${code}`);
+}
+
+export async function offerSlotAction(fd: FormData) {
+  await requireAdmin();
+  const code = str(fd, "code");
+  const reg = await db.getByCode(code);
+  if (!reg || reg.status !== "waitlist") redirect(`/admin/${code}`);
+  const event = await getEventBySlug(reg.event_slug, true);
+  if (!event) redirect(`/admin/${code}`);
+  const free = quotaFrom(event, await db.list(event.slug)).free[reg.category_id] ?? 0;
+  if (free <= 0) redirect(`/admin/${code}?penuh=1`);
+  await db.offerSlot(code);
+  revalidatePath("/admin");
+  revalidatePath(`/cek/${code}`);
+  revalidatePath(`/event/${event.slug}`);
+  redirect(`/admin/${code}?ditawarkan=1`);
 }
 
 export async function deleteRegistrationAction(_prev: { error?: string }, fd: FormData): Promise<{ error?: string }> {

@@ -21,6 +21,7 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
   const st = eventStatus(e);
   const quota = st === "open" ? await quotaFor(e) : null;
   const shown = displayStatus(st, quota?.soldOut);
+  const anyWait = Boolean(quota && Object.values(quota.canWait).some(Boolean));
 
   return (
     <>
@@ -30,6 +31,7 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
           <div className="mt-6">
             <span className={`chip ${shown === "soldout" ? "px-4 py-1.5 text-base" : ""} ${statusBadge[shown].cls}`}>{statusBadge[shown].label}</span>
             {shown === "open" && quota?.almost ? <span className="chip ml-2 bg-amber-300 text-amber-950">🔥 Sisa {quota.almost} slot — buruan!</span> : null}
+            {anyWait && <span className="chip ml-2 bg-white/90 px-3 py-1.5 text-sm text-violet-900">Waiting list dibuka</span>}
           </div>
           <h1 className="mt-4 max-w-4xl text-5xl font-extrabold uppercase leading-[0.95] md:text-7xl">{e.title}</h1>
           <p className="mt-4 max-w-2xl text-lg text-white/85">{e.subtitle}</p>
@@ -42,8 +44,16 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
             <Link href={`/event/${e.slug}/hasil`} className="btn-light mt-6 mr-3">⏱️ Lihat hasil lomba</Link>
           )}
           {shown === "soldout" && (
-            <p className="mt-6 inline-flex items-center gap-2 rounded-full bg-black/25 px-4 py-2 text-sm">
-              Kuota sudah penuh. Slot bisa terbuka lagi jika ada peserta yang tidak membayar — cek berkala halaman ini.
+            <p className="mt-6 inline-flex flex-wrap items-center gap-2 rounded-full bg-black/25 px-4 py-2 text-sm">
+              {anyWait ? (
+                <>
+                  Kuota sudah penuh 🔥{" "}
+                  {quota!.waitingTotal > 0 && <b>{quota!.waitingTotal} orang di waiting list.</b>}{" "}
+                  Daftar waiting list — tanpa bayar, slot ditawarkan berurutan jika ada yang batal.
+                </>
+              ) : (
+                "Kuota sudah penuh. Slot bisa terbuka lagi jika ada peserta yang tidak membayar — cek berkala halaman ini."
+              )}
             </p>
           )}
           {shown === "open" && e.registration.closesAt && (
@@ -119,7 +129,9 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
                     <div className="flex items-start justify-between">
                       <span className="text-sm font-semibold text-white/75">{c.name}</span>
                       {full ? (
-                        <span className="chip bg-ember text-white">SOLD OUT</span>
+                        <span className="chip bg-ember text-white">
+                          SOLD OUT{quota?.waiting[c.id] ? ` · ${quota.waiting[c.id]} antre` : ""}
+                        </span>
                       ) : low ? (
                         <span className="chip bg-amber-300 text-amber-950">🔥 Sisa {left} slot</span>
                       ) : st === "open" ? (
@@ -159,7 +171,11 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
                             <div className="text-xs text-ink/55">WNA / foreigner: <b className="text-ink">{rupiah(c.priceWna)}</b></div>
                           )}
                         </div>
-                        {full ? (
+                        {full && quota?.canWait[c.id] ? (
+                          <Link href={`/event/${e.slug}/daftar?kategori=${c.id}`} className="btn bg-ink px-6 py-3 text-white hover:bg-ink-2">
+                            Daftar waiting list →
+                          </Link>
+                        ) : full ? (
                           <span className="btn bg-sand-2 text-ink/50">Sold out</span>
                         ) : (
                           <Link href={`/event/${e.slug}/daftar?kategori=${c.id}`} className="btn-primary px-6 py-3">

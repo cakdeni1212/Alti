@@ -2,7 +2,7 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   defaultSettings,
-  type NewRegistration,
+  OFFERED_KEY,
   type RegStatus,
   type Registration,
   type SiteSettings,
@@ -128,7 +128,7 @@ export const supabaseStore: Store = {
     await sb().storage.from(MEDIA_BUCKET).remove([name]);
   },
 
-  async create(r: NewRegistration) {
+  async create(r) {
     return check(await sb().from(TABLE).insert(r).select().single()) as Registration;
   },
 
@@ -192,6 +192,13 @@ export const supabaseStore: Store = {
     };
     if (note !== undefined) patch.admin_note = note;
     check(await sb().from(TABLE).update(patch).eq("code", code));
+  },
+
+  async offerSlot(code) {
+    const row = await this.getByCode(code);
+    if (!row) throw new Error("Pendaftaran tidak ditemukan");
+    const answers = { ...row.answers, [OFFERED_KEY]: new Date().toISOString() };
+    check(await sb().from(TABLE).update({ status: "pending", answers }).eq("code", code));
   },
 
   async deleteRegistration(code) {

@@ -19,7 +19,9 @@ export default async function DaftarPage({ params, searchParams }: PageProps<"/e
   if (eventStatus(e) !== "open") redirect(`/event/${slug}`);
   const cat = typeof kategori === "string" ? getCategory(e, kategori) : undefined;
   if (!cat) redirect(`/event/${slug}#rute`);
-  const left = (await quotaFor(e)).left[cat.id] ?? 0;
+  const quota = await quotaFor(e);
+  const left = quota.left[cat.id] ?? 0;
+  const waitlist = left <= 0 && quota.canWait[cat.id];
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-10">
@@ -29,8 +31,17 @@ export default async function DaftarPage({ params, searchParams }: PageProps<"/e
         <div>
           <h1 className="text-4xl font-bold">Data peserta</h1>
           <p className="mt-1 text-ink/60">Isi sesuai identitas asli. Data dipakai untuk BIB, asuransi, dan keadaan darurat.</p>
-          {left <= 0 ? (
-            <p className="card mt-6 p-6 text-ink/70">Maaf, kuota {cat.name} sudah penuh.</p>
+          {waitlist && (
+            <div className="mt-6 rounded-2xl bg-violet-50 p-5 text-sm text-violet-950 ring-1 ring-violet-200">
+              <p className="text-base font-semibold">Kuota {cat.name} sudah penuh — kamu akan masuk waiting list</p>
+              <p className="mt-1">
+                Isi data seperti biasa. <b>Tidak perlu membayar sekarang.</b> Kamu akan dapat nomor antrean
+                <b> #{(quota.waiting[cat.id] ?? 0) + 1}</b>, dan panitia menghubungi via WhatsApp jika ada slot kosong.
+              </p>
+            </div>
+          )}
+          {left <= 0 && !waitlist ? (
+            <p className="card mt-6 p-6 text-ink/70">Maaf, kuota {cat.name}{quota.waiting[cat.id] ? " dan waiting list" : ""} sudah penuh.</p>
           ) : (
             <RegistrationForm
               eventSlug={e.slug}
@@ -40,6 +51,7 @@ export default async function DaftarPage({ params, searchParams }: PageProps<"/e
               rules={e.rules}
               form={e.form}
               wna={e.wna}
+              waitlist={waitlist}
               prices={{ WNI: priceFor(cat, "WNI"), WNA: priceFor(cat, "WNA") }}
             />
           )}
@@ -55,7 +67,7 @@ export default async function DaftarPage({ params, searchParams }: PageProps<"/e
               <Row k="Kategori" v={cat.name} />
               <Row k="Jarak" v={`${cat.distanceKm} km · ${cat.elevationM} m`} />
               <Row k="Cut-off" v={`${cat.cutoffHours} jam`} />
-              <Row k="Sisa kuota" v={`${left} slot`} />
+              <Row k="Sisa kuota" v={waitlist ? `Penuh · ${quota.waiting[cat.id] ?? 0} antre` : `${left} slot`} />
               <div className="border-t border-ink/10 pt-3">
                 {e.wna && priceFor(cat, "WNA") !== cat.price ? (
                   <>

@@ -158,6 +158,10 @@ export type EventItem = {
     closesAt: string | null; // ISO date
     /** Batas waktu upload bukti transfer (jam) sejak daftar. 0 = tanpa batas, kosong = 24 */
     payHours?: number;
+    /** Kuota penuh → pendaftaran tetap dibuka sebagai waiting list */
+    waitlist?: boolean;
+    /** Batas jumlah antrean per kategori (kosong = tanpa batas) */
+    waitlistMax?: number;
   };
   categories: Category[];
   rundown: { time: string; activity: string }[];

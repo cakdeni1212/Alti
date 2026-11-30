@@ -4,7 +4,7 @@ import path from "path";
 import { randomUUID } from "crypto";
 import {
   defaultSettings,
-  type NewRegistration,
+  OFFERED_KEY,
   type RegStatus,
   type Registration,
   type Store,
@@ -174,13 +174,13 @@ export const localStore: Store = {
     await fs.rm(path.join(MEDIA, path.basename(name)), { force: true });
   },
 
-  create: (r: NewRegistration) =>
+  create: (r) =>
     locked(async () => {
       const rows = await readAll();
       const row: Registration = {
         ...r,
         id: randomUUID(),
-        status: "pending",
+        status: r.status ?? "pending",
         bib: null,
         race_status: null,
         proof_path: null,
@@ -259,6 +259,16 @@ export const localStore: Store = {
       row.status = status;
       if (note !== undefined) row.admin_note = note;
       row.verified_at = status === "paid" ? new Date().toISOString() : null;
+      await writeAll(rows);
+    }),
+
+  offerSlot: (code) =>
+    locked(async () => {
+      const rows = await readAll();
+      const row = rows.find((r) => r.code === code);
+      if (!row) throw new Error("Pendaftaran tidak ditemukan");
+      row.status = "pending";
+      row.answers = { ...row.answers, [OFFERED_KEY]: new Date().toISOString() };
       await writeAll(rows);
     }),
 

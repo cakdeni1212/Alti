@@ -3,7 +3,7 @@ import { getCategory, citizenOf } from "@/content/site";
 import { getAllEvents } from "@/lib/events";
 import { db, statusLabel, type RegStatus } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { holdsSlot, isExpired, payHours, quotaFrom } from "@/lib/quota";
+import { holdsSlot, isExpired, payHours, quotaFrom, waitlistPosition } from "@/lib/quota";
 import { rupiah, tanggalJam } from "@/lib/format";
 import { AdminBar } from "./AdminBar";
 import { EventSelect } from "./EventSelect";
@@ -15,6 +15,7 @@ const statusStyle: Record<RegStatus, string> = {
   uploaded: "bg-sky-100 text-sky-900",
   paid: "bg-emerald-100 text-emerald-900",
   rejected: "bg-red-100 text-red-900",
+  waitlist: "bg-violet-100 text-violet-900",
 };
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
@@ -49,10 +50,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       (!q || [r.full_name, r.code, r.phone, r.email, r.bib_name, r.city].some((x) => x.toLowerCase().includes(q))),
   );
 
+  // waiting list: tampilkan sesuai urutan antrean (paling awal di atas)
+  if (status === "waitlist") rows.reverse();
   const by = (s: RegStatus) => all.filter((r) => r.status === s && !(s === "pending" && expiredOf(r))).length;
   const expiredCount = all.filter(expiredOf).length;
   const quota = quotaFrom(event, all);
-  const fullCats = event.categories.filter((c) => quota.left[c.id] === 0);
+  const fullCats = event.categories.filter((c) => quota.free[c.id] === 0);
+  // slot kosong padahal ada antrean → panitia perlu menawarkan
+  const offerable = event.categories.filter((c) => quota.free[c.id] > 0 && (quota.waiting[c.id] ?? 0) > 0);
   const paidTotal = all.filter((r) => r.status === "paid").reduce((n, r) => n + r.amount, 0);
 
   const qs = (patch: Record<string, string>) => {
@@ -81,6 +86,13 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           </div>
         </div>
 
+        {offerable.length > 0 && (
+          <p className="mt-6 rounded-xl bg-violet-50 px-4 py-3 text-sm font-medium text-violet-950 ring-1 ring-violet-200">
+            🔔 Ada slot kosong:{" "}
+            {offerable.map((c) => `${c.name} ${quota.free[c.id]} slot (${quota.waiting[c.id]} antre)`).join(", ")}.{" "}
+            <Link href={qs({ status: "waitlist" })} className="underline">Buka waiting list</Link> → klik antrean teratas → &quot;Tawarkan slot&quot;.
+          </p>
+        )}
         {fullCats.length > 0 && (
           <p className="mt-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">
             🎉 {quota.soldOut ? "SOLD OUT! Semua kategori sudah penuh" : `Kuota ${fullCats.map((c) => c.name).join(", ")} sudah penuh`}
@@ -91,7 +103,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
 
         {/* STAT */}
         <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
-          <Stat label="Total pendaftar" value={all.length} />
+          <Stat label={quota.waitingTotal ? `Total peminat (${quota.waitingTotal} antre)` : "Total pendaftar"} value={all.length} href={quota.waitingTotal ? qs({ status: "waitlist" }) : undefined} />
           <Stat label="Perlu diverifikasi" value={by("uploaded")} accent="text-sky-700" href={qs({ status: "uploaded" })} />
           <Stat label={payHours(event) ? `Belum bayar (< ${payHours(event)} jam)` : "Belum bayar"} value={by("pending")} accent="text-amber-700" href={qs({ status: "pending" })} />
           <Stat label="Lunas" value={by("paid")} accent="text-emerald-700" href={qs({ status: "paid" })} />
@@ -128,6 +140,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           {[
             { k: "", l: "Semua" },
             ...(["uploaded", "pending", "paid", "rejected"] as RegStatus[]).map((s) => ({ k: s, l: statusLabel[s] })),
+            ...(quota.waitingTotal || status === "waitlist" ? [{ k: "waitlist", l: `Waiting list (${quota.waitingTotal})` }] : []),
             ...(expiredCount ? [{ k: "expired", l: `Lewat batas bayar (${expiredCount})` }] : []),
           ].map((f) => (
             <Link
@@ -183,7 +196,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   <td className="whitespace-nowrap px-4 py-3">{expiredOf(r) ? (
                     <span className="chip bg-ink/10 text-ink/60" title="Tidak upload bukti sampai batas waktu — slot sudah dilepas">Lewat batas bayar</span>
                   ) : (
-                    <span className={`chip ${statusStyle[r.status]}`}>{statusLabel[r.status]}</span>
+                    <span className={`chip ${statusStyle[r.status]}`}>
+                      {statusLabel[r.status]}
+                      {r.status === "waitlist" && ` #${waitlistPosition(r, all)}`}
+                    </span>
                   )}</td>
                   <td className="px-4 py-3 text-xs text-ink/55">{tanggalJam(r.created_at)}</td>
                   <td className="px-4 py-3 text-right">
