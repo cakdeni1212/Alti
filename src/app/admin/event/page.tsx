@@ -2,10 +2,10 @@ import Link from "next/link";
 import { eventStatus } from "@/content/site";
 import { requireAdmin } from "@/lib/auth";
 import { getAllEvents } from "@/lib/events";
-import { db } from "@/lib/db";
 import { rupiah } from "@/lib/format";
 import { togglePublishAction } from "@/app/actions";
 import { statusBadge } from "@/components/EventCard";
+import { quotaFor } from "@/lib/quota";
 import { AdminBar } from "../AdminBar";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminEventList() {
   await requireAdmin();
   const events = await getAllEvents();
-  const counts = await Promise.all(events.map((e) => db.countActive(e.slug)));
+  const counts = await Promise.all(events.map(async (e) => (await quotaFor(e)).used));
 
   return (
     <>

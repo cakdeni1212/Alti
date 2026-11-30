@@ -3,6 +3,7 @@ import { getCategory, citizenOf } from "@/content/site";
 import { getAllEvents } from "@/lib/events";
 import { db, statusLabel, type RegStatus } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { holdsSlot, isExpired, payHours, quotaFrom } from "@/lib/quota";
 import { rupiah, tanggalJam } from "@/lib/format";
 import { AdminBar } from "./AdminBar";
 import { EventSelect } from "./EventSelect";
@@ -40,13 +41,18 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
 
   const all = await db.list(slug);
+  const expiredOf = (r: (typeof all)[number]) => isExpired(r, event);
   const rows = all.filter(
     (r) =>
-      (!status || r.status === status) &&
+      (!status ||
+        (status === "expired" ? expiredOf(r) : status === "pending" ? r.status === "pending" && !expiredOf(r) : r.status === status)) &&
       (!q || [r.full_name, r.code, r.phone, r.email, r.bib_name, r.city].some((x) => x.toLowerCase().includes(q))),
   );
 
-  const by = (s: RegStatus) => all.filter((r) => r.status === s).length;
+  const by = (s: RegStatus) => all.filter((r) => r.status === s && !(s === "pending" && expiredOf(r))).length;
+  const expiredCount = all.filter(expiredOf).length;
+  const quota = quotaFrom(event, all);
+  const fullCats = event.categories.filter((c) => quota.left[c.id] === 0);
   const paidTotal = all.filter((r) => r.status === "paid").reduce((n, r) => n + r.amount, 0);
 
   const qs = (patch: Record<string, string>) => {
@@ -75,11 +81,19 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           </div>
         </div>
 
+        {fullCats.length > 0 && (
+          <p className="mt-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">
+            🎉 {quota.soldOut ? "SOLD OUT! Semua kategori sudah penuh" : `Kuota ${fullCats.map((c) => c.name).join(", ")} sudah penuh`}
+            {quota.soldOut ? " — website otomatis menampilkan SOLD OUT." : "."}
+            {by("pending") > 0 && ` Masih ada ${by("pending")} pendaftar belum bayar; slotnya kembali terbuka jika lewat batas waktu bayar.`}
+          </p>
+        )}
+
         {/* STAT */}
         <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
           <Stat label="Total pendaftar" value={all.length} />
           <Stat label="Perlu diverifikasi" value={by("uploaded")} accent="text-sky-700" href={qs({ status: "uploaded" })} />
-          <Stat label="Belum bayar" value={by("pending")} accent="text-amber-700" href={qs({ status: "pending" })} />
+          <Stat label={payHours(event) ? `Belum bayar (< ${payHours(event)} jam)` : "Belum bayar"} value={by("pending")} accent="text-amber-700" href={qs({ status: "pending" })} />
           <Stat label="Lunas" value={by("paid")} accent="text-emerald-700" href={qs({ status: "paid" })} />
           <Stat label="Dana masuk" value={rupiah(paidTotal)} />
         </div>
@@ -87,7 +101,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         {/* KUOTA */}
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {event.categories.map((c) => {
-            const active = all.filter((r) => r.category_id === c.id && r.status !== "rejected").length;
+            const active = all.filter((r) => r.category_id === c.id && holdsSlot(r, event)).length;
             const paid = all.filter((r) => r.category_id === c.id && r.status === "paid").length;
             const pct = c.quota ? Math.min(100, (active / c.quota) * 100) : 0;
             const paidPct = c.quota ? Math.min(100, (paid / c.quota) * 100) : 0;
@@ -95,7 +109,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               <div key={c.id} className="card p-4">
                 <div className="flex justify-between text-sm">
                   <span className="font-semibold">{c.name}</span>
-                  <span className="text-ink/60">{active} / {c.quota} slot · {paid} lunas</span>
+                  <span className="text-ink/60">
+                    {active >= c.quota && <b className="mr-1 text-emerald-700">PENUH ·</b>}
+                    {active} / {c.quota} slot · {paid} lunas
+                  </span>
                 </div>
                 <div className="relative mt-2 h-2 overflow-hidden rounded-full bg-sand-2">
                   <div className="absolute inset-y-0 left-0 bg-dusk/35" style={{ width: `${pct}%` }} />
@@ -108,7 +125,11 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
 
         {/* FILTER */}
         <div className="mt-6 flex flex-wrap items-center gap-2">
-          {[{ k: "", l: "Semua" }, ...(["uploaded", "pending", "paid", "rejected"] as RegStatus[]).map((s) => ({ k: s, l: statusLabel[s] }))].map((f) => (
+          {[
+            { k: "", l: "Semua" },
+            ...(["uploaded", "pending", "paid", "rejected"] as RegStatus[]).map((s) => ({ k: s, l: statusLabel[s] })),
+            ...(expiredCount ? [{ k: "expired", l: `Lewat batas bayar (${expiredCount})` }] : []),
+          ].map((f) => (
             <Link
               key={f.k}
               href={qs({ status: f.k })}
@@ -159,7 +180,11 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   <td className="px-4 py-3">{getCategory(event, r.category_id)?.name ?? r.category_id}</td>
                   <td className="px-4 py-3">{r.jersey_size || "—"}</td>
                   <td className="whitespace-nowrap px-4 py-3 font-medium">{rupiah(r.amount)}</td>
-                  <td className="whitespace-nowrap px-4 py-3"><span className={`chip ${statusStyle[r.status]}`}>{statusLabel[r.status]}</span></td>
+                  <td className="whitespace-nowrap px-4 py-3">{expiredOf(r) ? (
+                    <span className="chip bg-ink/10 text-ink/60" title="Tidak upload bukti sampai batas waktu — slot sudah dilepas">Lewat batas bayar</span>
+                  ) : (
+                    <span className={`chip ${statusStyle[r.status]}`}>{statusLabel[r.status]}</span>
+                  )}</td>
                   <td className="px-4 py-3 text-xs text-ink/55">{tanggalJam(r.created_at)}</td>
                   <td className="px-4 py-3 text-right">
                     <Link href={`/admin/${r.code}`} className="font-semibold text-ember hover:underline">

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { bloodTypes, eventStatus, getCategory, jerseySizes, priceFor } from "@/content/site";
 import { getEventBySlug } from "@/lib/events";
-import { db } from "@/lib/db";
+import { quotaFor } from "@/lib/quota";
 import { rupiah } from "@/lib/format";
 import { RegistrationForm } from "./RegistrationForm";
 import { Steps } from "@/components/Steps";
@@ -19,8 +19,7 @@ export default async function DaftarPage({ params, searchParams }: PageProps<"/e
   if (eventStatus(e) !== "open") redirect(`/event/${slug}`);
   const cat = typeof kategori === "string" ? getCategory(e, kategori) : undefined;
   if (!cat) redirect(`/event/${slug}#rute`);
-  const counts = await db.countActive(e.slug);
-  const left = cat.quota - (counts[cat.id] ?? 0);
+  const left = (await quotaFor(e)).left[cat.id] ?? 0;
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-10">

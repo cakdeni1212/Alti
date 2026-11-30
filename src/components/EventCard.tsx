@@ -7,7 +7,11 @@ export const statusBadge = {
   upcoming: { label: "Segera", cls: "bg-amber-300 text-amber-950" },
   closed: { label: "Pendaftaran ditutup", cls: "bg-white/85 text-ink" },
   past: { label: "Selesai", cls: "bg-white/85 text-ink" },
+  soldout: { label: "SOLD OUT", cls: "bg-ember text-white shadow-lg shadow-ember/30" },
 } as const;
+
+/** Status untuk tampilan: pendaftaran dibuka tapi semua kategori penuh → SOLD OUT */
+export const displayStatus = (st: keyof typeof statusBadge, soldOut?: boolean) => (st === "open" && soldOut ? "soldout" : st);
 
 function DateBlock({ e }: { e: EventItem }) {
   if (!e.date) {
@@ -28,9 +32,10 @@ function DateBlock({ e }: { e: EventItem }) {
   );
 }
 
-export function EventCard({ e }: { e: EventItem }) {
+export function EventCard({ e, soldOut, almost }: { e: EventItem; soldOut?: boolean; almost?: number | null }) {
   const st = eventStatus(e);
-  const badge = statusBadge[st];
+  const shown = displayStatus(st, soldOut);
+  const badge = statusBadge[shown];
   return (
     <Link
       href={`/event/${e.slug}`}
@@ -41,6 +46,9 @@ export function EventCard({ e }: { e: EventItem }) {
         style={e.poster ? { backgroundImage: `url("${e.poster}")` } : undefined}
       >
         <span className={`chip absolute right-3 top-3 ${badge.cls}`}>{badge.label}</span>
+        {shown === "open" && almost ? (
+          <span className="chip absolute right-3 top-11 bg-amber-300 text-amber-950">🔥 Sisa {almost} slot</span>
+        ) : null}
         <div className="absolute bottom-3 left-3">
           <DateBlock e={e} />
         </div>
@@ -64,7 +72,7 @@ export function EventCard({ e }: { e: EventItem }) {
                 ? "Event selesai"
                 : e.dateLabel}
           </span>
-          <span className="font-semibold text-ember">{st === "open" ? "Daftar →" : "Detail →"}</span>
+          <span className="font-semibold text-ember">{shown === "open" ? "Daftar →" : "Detail →"}</span>
         </div>
       </div>
     </Link>

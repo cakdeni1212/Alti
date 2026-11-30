@@ -57,6 +57,8 @@ export function cleanEvent(raw: Record<string, unknown>): { event?: EventItem; e
 
   const date = txt(raw.date, 10);
   if (date && !isDate(date)) errors.push("Format tanggal event tidak valid.");
+  const ph = num(raw.payHours === "" || raw.payHours === undefined ? 24 : raw.payHours);
+  const payHours = Number.isInteger(ph) && ph >= 0 && ph <= 720 ? ph : 24;
   const closesAt = txt(raw.closesAt, 10);
   if (closesAt && !isDate(closesAt)) errors.push("Format tanggal tutup pendaftaran tidak valid.");
 
@@ -196,7 +198,7 @@ export function cleanEvent(raw: Record<string, unknown>): { event?: EventItem; e
     description: txt(raw.description, 3000),
     published: raw.published !== false,
     poster: txt(raw.poster, 300) || undefined,
-    registration: { open: raw.registrationOpen === true, closesAt: closesAt || null },
+    registration: { open: raw.registrationOpen === true, closesAt: closesAt || null, payHours },
     categories,
     rundown,
     rules,

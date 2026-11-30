@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCategory, site } from "@/content/site";
 import { paymentFor } from "@/lib/payment";
+import { isExpired, payDeadline, quotaFor } from "@/lib/quota";
+import { Countdown } from "./Countdown";
 import { getEventBySlug } from "@/lib/events";
 import { db, statusLabel, type RegStatus } from "@/lib/db";
 import { rupiah, tanggal, tanggalJam, waLink } from "@/lib/format";
@@ -31,6 +33,9 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
   const cat = event && getCategory(event, reg.category_id);
   const payment = await paymentFor(event);
   const needsPayment = reg.status === "pending" || reg.status === "rejected";
+  const deadline = event ? payDeadline(reg, event) : null;
+  const expired = event ? isExpired(reg, event) : false;
+  const slotGone = expired && event ? ((await quotaFor(event)).left[reg.category_id] ?? 0) <= 0 : false;
   const maskedPhone = reg.phone.slice(0, 4) + "••••" + reg.phone.slice(-3);
 
   return (
@@ -44,6 +49,24 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
         </div>
       )}
       <Steps current={reg.status === "paid" ? 4 : 3} />
+
+      {deadline && !expired && (
+        <div className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-200">
+          <span>⏰ Upload bukti transfer sebelum <b>{tanggalJam(deadline.toISOString())} WIB</b></span>
+          <span className="text-amber-800">(<Countdown until={deadline.toISOString()} />)</span>
+          <span className="w-full text-xs text-amber-800">Lewat dari itu, slot kamu dilepas untuk peserta lain.</span>
+        </div>
+      )}
+      {expired && (
+        <div className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-900 ring-1 ring-red-200">
+          <p className="font-semibold">Batas waktu pembayaran sudah lewat</p>
+          <p className="mt-1">
+            {slotGone
+              ? "Slot kamu sudah dilepas dan kuota kategori ini sudah habis. Hubungi panitia jika kamu sudah transfer."
+              : "Slot kamu sudah dilepas, tapi kuota masih tersedia. Segera transfer dan upload bukti di bawah untuk mengamankan slot lagi."}
+          </p>
+        </div>
+      )}
 
       <div className="card mt-6 overflow-hidden">
         <div className="bg-kaldera contour flex flex-wrap items-end justify-between gap-4 p-6 text-white">
@@ -156,7 +179,7 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
             ) : (
               <p className="mt-2 text-sm text-ink/60">Foto/screenshot bukti transfer (JPG, PNG, WEBP, atau PDF, maks. 5 MB).</p>
             )}
-            {needsPayment || reg.status === "uploaded" ? <UploadProof code={reg.code} /> : null}
+            {(needsPayment && !slotGone) || reg.status === "uploaded" ? <UploadProof code={reg.code} /> : null}
           </div>
         </div>
       )}

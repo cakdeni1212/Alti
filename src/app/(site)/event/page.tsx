@@ -3,6 +3,7 @@ import Link from "next/link";
 import { eventStatus, type EventStatus } from "@/content/site";
 import { getPublicEvents } from "@/lib/events";
 import { EventCard } from "@/components/EventCard";
+import { quotaFor } from "@/lib/quota";
 import { PageHero } from "@/components/PageHero";
 
 export const metadata: Metadata = { title: "Event" };
@@ -26,6 +27,9 @@ export default async function EventPage({ searchParams }: PageProps<"/event">) {
       return pa - pb || (b.date ?? "9999").localeCompare(a.date ?? "9999");
     });
   const openCount = events.filter((e) => eventStatus(e) === "open").length;
+  const quotas = new Map(
+    await Promise.all(list.filter((e) => eventStatus(e) === "open").map(async (e) => [e.slug, await quotaFor(e)] as const)),
+  );
 
   return (
     <>
@@ -51,7 +55,7 @@ export default async function EventPage({ searchParams }: PageProps<"/event">) {
         ) : (
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {list.map((e) => (
-              <EventCard key={e.slug} e={e} />
+              <EventCard key={e.slug} e={e} soldOut={quotas.get(e.slug)?.soldOut} almost={quotas.get(e.slug)?.almost} />
             ))}
           </div>
         )}

@@ -7,6 +7,7 @@ import { eventStatus, getCategory, jerseySizes, bloodTypes, showField, citizenKe
 import { getAllEvents, getEventBySlug } from "@/lib/events";
 import { cleanEvent, slugify } from "@/lib/event-input";
 import { cleanPayment } from "@/lib/payment";
+import { holdsSlot, isExpired, quotaFrom } from "@/lib/quota";
 import { assignAllBibs, assignBib } from "@/lib/bib";
 import { timingLogin } from "@/lib/timing-auth";
 import { db, type NewTiming, type RegStatus, type TimingPoint } from "@/lib/db";
@@ -146,15 +147,16 @@ export async function registerAction(_prev: FormState, fd: FormData): Promise<Fo
 
   if (Object.keys(errs).length) return { fieldErrors: errs, error: "Periksa kembali isian yang ditandai.", values };
 
-  if (await db.existsActive(event.slug, f.email, f.phone)) {
+  const regs = await db.list(event.slug);
+  // pendaftaran lama yang kedaluwarsa (tidak bayar) / ditolak tidak menghalangi daftar ulang
+  if (regs.some((r) => holdsSlot(r, event) && (r.email.toLowerCase() === f.email || r.phone === f.phone))) {
     return {
       error: "Email atau nomor WhatsApp ini sudah terdaftar di event ini. Cek status pendaftaranmu di menu Cek Pendaftaran.",
       values,
     };
   }
 
-  const counts = await db.countActive(event.slug);
-  if ((counts[cat.id] ?? 0) >= cat.quota) return { error: `Maaf, kuota ${cat.name} sudah penuh.`, values };
+  if (quotaFrom(event, regs).left[cat.id] <= 0) return { error: `Maaf, kuota ${cat.name} sudah penuh.`, values };
 
   const price = priceFor(cat, wn);
   const unique = price > 0 ? randomInt(101, 999) : 0;
@@ -176,6 +178,8 @@ export async function registerAction(_prev: FormState, fd: FormData): Promise<Fo
     amount: price + unique,
   });
 
+  revalidatePath("/");
+  revalidatePath("/event");
   revalidatePath(`/event/${event.slug}`);
   redirect(`/cek/${code}?baru=1`);
 }
@@ -207,6 +211,14 @@ export async function uploadProofAction(_prev: FormState, fd: FormData): Promise
   if (!(file instanceof File) || file.size === 0) return { error: "Pilih file bukti transfer dulu." };
   if (!ALLOWED.includes(file.type)) return { error: "Format harus JPG, PNG, WEBP, atau PDF." };
   if (file.size > 5 * 1024 * 1024) return { error: "Ukuran file maksimal 5 MB." };
+
+  // Lewat batas bayar: boleh upload hanya jika slot kategorinya masih ada
+  const event = await getEventBySlug(reg.event_slug, true);
+  if (event && isExpired(reg, event)) {
+    const left = quotaFrom(event, await db.list(event.slug)).left[reg.category_id] ?? 0;
+    if (left <= 0)
+      return { error: "Batas waktu pembayaran sudah lewat dan slot kategori ini sudah habis. Silakan hubungi panitia." };
+  }
 
   await db.saveProof(code, file);
   revalidatePath(`/cek/${code}`);

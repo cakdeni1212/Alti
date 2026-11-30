@@ -4,9 +4,11 @@ import { getPublicEvents } from "@/lib/events";
 import { db } from "@/lib/db";
 import { HeroBackground } from "@/components/HeroBackground";
 import { EventCard } from "@/components/EventCard";
+import { quotaFor, type Quota } from "@/lib/quota";
 import { rupiah } from "@/lib/format";
 
-export const revalidate = 3600;
+// singkat agar status kuota (SOLD OUT / sisa slot) cepat ter-update
+export const revalidate = 60;
 
 export default async function Home() {
   const settings = await db.getSettings();
@@ -19,6 +21,12 @@ export default async function Home() {
   const minPrice = featured?.categories.length ? Math.min(...featured.categories.map((c) => c.price)) : 0;
   const upcoming = events.filter((e) => eventStatus(e) !== "past").slice(0, 3);
   const past = events.filter((e) => eventStatus(e) === "past");
+  const shownEvents = [...upcoming, ...past].slice(0, 3);
+  const quotas = new Map<string, Quota>();
+  for (const e of new Set([featured, ...shownEvents].filter(Boolean)))
+    if (e && eventStatus(e) === "open") quotas.set(e.slug, await quotaFor(e));
+  const fq = featured ? quotas.get(featured.slug) : undefined;
+  const featuredOpen = featured && eventStatus(featured) === "open" && !fq?.soldOut;
 
   return (
     <>
@@ -41,9 +49,16 @@ export default async function Home() {
             </>
           ) : (
             <>
-            <p className="chip bg-white/15 text-white backdrop-blur">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
-              {eventStatus(featured) === "open" ? "Pendaftaran dibuka" : "Segera hadir"} · {featured.dateLabel}
+            <p className="flex flex-wrap items-center gap-2">
+              {fq?.soldOut ? (
+                <span className="chip bg-ember px-3 py-1.5 text-sm text-white shadow-lg shadow-black/20">SOLD OUT · {featured.dateLabel}</span>
+              ) : (
+                <span className="chip bg-white/15 text-white backdrop-blur">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+                  {eventStatus(featured) === "open" ? "Pendaftaran dibuka" : "Segera hadir"} · {featured.dateLabel}
+                </span>
+              )}
+              {featuredOpen && fq?.almost ? <span className="chip bg-amber-300 text-amber-950">🔥 Sisa {fq.almost} slot</span> : null}
             </p>
             <h1 className="mt-5 max-w-3xl text-5xl font-extrabold uppercase leading-[0.95] md:text-7xl">
               {featured.title}
@@ -51,7 +66,7 @@ export default async function Home() {
             <p className="mt-5 max-w-xl text-base text-white/85 md:text-lg">{featured.subtitle}. {featured.location}.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href={`/event/${featured.slug}`} className="btn-light px-6 py-3 text-base">
-                {eventStatus(featured) === "open" ? "Daftar sekarang" : "Lihat event"}
+                {featuredOpen ? "Daftar sekarang" : "Lihat event"}
               </Link>
               <Link href={`/event/${featured.slug}#${featured.route ? "info-rute" : "rute"}`} className="btn-ghost-light px-6 py-3 text-base">
                 {featured.route ? "Lihat rute" : "Lihat kategori"}
@@ -106,8 +121,8 @@ export default async function Home() {
           </Link>
         </div>
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {[...upcoming, ...past].slice(0, 3).map((e) => (
-            <EventCard key={e.slug} e={e} />
+          {shownEvents.map((e) => (
+            <EventCard key={e.slug} e={e} soldOut={quotas.get(e.slug)?.soldOut} almost={quotas.get(e.slug)?.almost} />
           ))}
         </div>
       </section>

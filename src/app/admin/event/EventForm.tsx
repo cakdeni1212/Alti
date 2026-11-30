@@ -79,6 +79,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     description: event?.description ?? "",
     registrationOpen: event?.registration.open ?? true,
     closesAt: event?.registration.closesAt ?? "",
+    payHours: String(event?.registration.payHours ?? 24),
     published: event?.published !== false,
     wna: event?.wna === true,
     ownPayment: Boolean(event?.payment),
@@ -151,6 +152,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
       description: f.description,
       registrationOpen: f.registrationOpen,
       closesAt: f.closesAt,
+      payHours: f.payHours,
       published: f.published,
       wna: f.wna,
       payment: f.ownPayment ? pay : null,
@@ -260,9 +262,14 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
           <span><b>Buka pendaftaran</b><br /><span className="text-ink/55">Peserta bisa daftar lewat website.</span></span>
         </label>
         {f.registrationOpen && (
-          <Field label="Tutup pendaftaran tanggal" hint="Kosongkan = buka sampai kuota penuh / hari H">
-            <input type="date" className="input sm:w-60" value={f.closesAt} onChange={(e) => set("closesAt", e.target.value)} />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Tutup pendaftaran tanggal" hint="Kosongkan = buka sampai kuota penuh / hari H">
+              <input type="date" className="input" value={f.closesAt} onChange={(e) => set("closesAt", e.target.value)} />
+            </Field>
+            <Field label="Batas waktu bayar (jam)" hint="Belum upload bukti transfer lewat dari ini → slot dilepas untuk orang lain. 0 = tanpa batas.">
+              <input className="input" inputMode="numeric" value={f.payHours} onChange={(e) => set("payHours", e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="24" />
+            </Field>
+          </div>
         )}
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ember" checked={f.published} onChange={(e) => set("published", e.target.checked)} />

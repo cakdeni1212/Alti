@@ -156,6 +156,8 @@ export type EventItem = {
   registration: {
     open: boolean;
     closesAt: string | null; // ISO date
+    /** Batas waktu upload bukti transfer (jam) sejak daftar. 0 = tanpa batas, kosong = 24 */
+    payHours?: number;
   };
   categories: Category[];
   rundown: { time: string; activity: string }[];

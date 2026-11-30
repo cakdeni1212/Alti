@@ -3,9 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eventStatus, site, sponsorTiers, type Sponsor, type SponsorTier } from "@/content/site";
 import { getEventBySlug } from "@/lib/events";
-import { db } from "@/lib/db";
 import { rupiah, tanggal, waLink } from "@/lib/format";
-import { statusBadge } from "@/components/EventCard";
+import { displayStatus, statusBadge } from "@/components/EventCard";
+import { isLow, quotaFor } from "@/lib/quota";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,8 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
   const e = await getEventBySlug(slug);
   if (!e) notFound();
   const st = eventStatus(e);
-  const counts = st === "open" ? await db.countActive(e.slug) : {};
+  const quota = st === "open" ? await quotaFor(e) : null;
+  const shown = displayStatus(st, quota?.soldOut);
 
   return (
     <>
@@ -27,7 +28,8 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
         <div className="mx-auto max-w-6xl px-5 pb-14 pt-8 md:pb-20">
           <Link href="/event" className="text-sm text-white/75 hover:text-white">← Semua event</Link>
           <div className="mt-6">
-            <span className={`chip ${statusBadge[st].cls}`}>{statusBadge[st].label}</span>
+            <span className={`chip ${shown === "soldout" ? "px-4 py-1.5 text-base" : ""} ${statusBadge[shown].cls}`}>{statusBadge[shown].label}</span>
+            {shown === "open" && quota?.almost ? <span className="chip ml-2 bg-amber-300 text-amber-950">🔥 Sisa {quota.almost} slot — buruan!</span> : null}
           </div>
           <h1 className="mt-4 max-w-4xl text-5xl font-extrabold uppercase leading-[0.95] md:text-7xl">{e.title}</h1>
           <p className="mt-4 max-w-2xl text-lg text-white/85">{e.subtitle}</p>
@@ -39,7 +41,12 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
           {e.results?.show && (
             <Link href={`/event/${e.slug}/hasil`} className="btn-light mt-6 mr-3">⏱️ Lihat hasil lomba</Link>
           )}
-          {st === "open" && e.registration.closesAt && (
+          {shown === "soldout" && (
+            <p className="mt-6 inline-flex items-center gap-2 rounded-full bg-black/25 px-4 py-2 text-sm">
+              Kuota sudah penuh. Slot bisa terbuka lagi jika ada peserta yang tidak membayar — cek berkala halaman ini.
+            </p>
+          )}
+          {shown === "open" && e.registration.closesAt && (
             <p className="mt-6 inline-flex items-center gap-2 rounded-full bg-black/25 px-4 py-2 text-sm">
               <span className="h-2 w-2 rounded-full bg-amber-300" />
               Pendaftaran dibuka sampai {tanggal(e.registration.closesAt)}
@@ -103,16 +110,18 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
           {st === "open" && <p className="mt-1 text-ink/60">{e.categories.length > 1 ? "Pilih jarak, lalu isi data diri di langkah berikutnya." : "Klik daftar, lalu isi data diri di langkah berikutnya."}</p>}
           <div className={`mt-6 grid gap-5 ${e.categories.length > 1 ? "md:grid-cols-2" : "max-w-2xl"}`}>
             {e.categories.map((c) => {
-              const used = counts[c.id] ?? 0;
-              const left = Math.max(0, c.quota - used);
+              const left = quota?.left[c.id] ?? c.quota;
               const full = st === "open" && left === 0;
+              const low = st === "open" && isLow(left, c.quota);
               return (
                 <div key={c.id} className="card relative flex flex-col overflow-hidden">
                   <div className="bg-ink-2 relative px-6 pb-5 pt-6 text-white">
                     <div className="flex items-start justify-between">
                       <span className="text-sm font-semibold text-white/75">{c.name}</span>
                       {full ? (
-                        <span className="chip bg-amber-300 text-amber-950">Penuh</span>
+                        <span className="chip bg-ember text-white">SOLD OUT</span>
+                      ) : low ? (
+                        <span className="chip bg-amber-300 text-amber-950">🔥 Sisa {left} slot</span>
                       ) : st === "open" ? (
                         <span className="chip bg-white/10 text-white">Sisa {left} slot</span>
                       ) : null}
@@ -151,7 +160,7 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
                           )}
                         </div>
                         {full ? (
-                          <span className="btn bg-sand-2 text-ink/50">Kuota habis</span>
+                          <span className="btn bg-sand-2 text-ink/50">Sold out</span>
                         ) : (
                           <Link href={`/event/${e.slug}/daftar?kategori=${c.id}`} className="btn-primary px-6 py-3">
                             {e.categories.length > 1 ? `Pilih ${c.distanceKm}K →` : "Daftar sekarang →"}

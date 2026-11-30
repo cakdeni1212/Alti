@@ -4,6 +4,7 @@ import { citizenOf, getCategory } from "@/content/site";
 import { getEventBySlug } from "@/lib/events";
 import { db, statusLabel, type RegStatus } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { isExpired, payDeadline } from "@/lib/quota";
 import { ageOn, rupiah, tanggal, tanggalJam, waLink } from "@/lib/format";
 import { setStatusAction } from "@/app/actions";
 import { AdminBar } from "../AdminBar";
@@ -38,6 +39,11 @@ export default async function AdminDetail({ params }: PageProps<"/admin/[code]">
           <h1 className="text-4xl font-bold">{r.full_name}</h1>
           <span className={`chip px-3 py-1.5 text-sm ${statusStyle[r.status]}`}>{statusLabel[r.status]}</span>
           {r.bib && <span className="chip bg-ink px-3 py-1.5 text-sm text-white">BIB {r.bib}</span>}
+          {event && isExpired(r, event) ? (
+            <span className="chip bg-ink/10 px-3 py-1.5 text-sm text-ink/70">Lewat batas bayar — slot dilepas</span>
+          ) : event && payDeadline(r, event) ? (
+            <span className="text-sm text-ink/55">Batas bayar {tanggalJam(payDeadline(r, event)!.toISOString())} WIB</span>
+          ) : null}
         </div>
         <p className="mt-1 font-mono text-sm text-ink/60">{r.code} · {event?.title} · {cat?.name}</p>
 
