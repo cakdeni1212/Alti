@@ -152,7 +152,19 @@ export type BibDesign = {
   text?: "light" | "dark";
   /** Teks kecil di bawah, mis. sponsor / tagline */
   footer?: string;
+  /** Bagian BIB yang disembunyikan (mis. sudah ada di gambar background) */
+  hide?: BibPart[];
 };
+
+export const bibParts = {
+  header: "Judul (ALTI Kab. Probolinggo + nama event)",
+  name: "Nama peserta",
+  category: "Pita kategori & teks bawah",
+  sponsors: "Logo sponsor",
+  qr: "QR code",
+  holes: "Lingkaran lubang peniti",
+} as const;
+export type BibPart = keyof typeof bibParts;
 
 export type SponsorTier = "utama" | "sponsor" | "partner";
 export const sponsorTiers: Record<SponsorTier, string> = {

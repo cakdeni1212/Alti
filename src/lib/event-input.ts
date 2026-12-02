@@ -1,5 +1,5 @@
 import "server-only";
-import { optionalFields, sponsorTiers, type Category, type EventItem, type ExtraField, type OptionalField } from "@/content/site";
+import { bibParts, optionalFields, sponsorTiers, type BibPart, type Category, type EventItem, type ExtraField, type OptionalField } from "@/content/site";
 import { tanggal } from "@/lib/format";
 import { cleanPayment } from "@/lib/payment";
 
@@ -23,12 +23,14 @@ const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 function cleanBibDesign(v: unknown): EventItem["bibDesign"] {
   const d = (v ?? {}) as Record<string, unknown>;
+  const hide = (Array.isArray(d.hide) ? d.hide : []).filter((x): x is BibPart => typeof x === "string" && x in bibParts);
   const theme = (["kaldera", "malam", "terang", "custom"] as const).find((t) => t === d.theme) ?? "kaldera";
   return {
     theme,
     ...(theme === "custom" && txt(d.bg) ? { bg: txt(d.bg, 300) } : {}),
     ...(d.text === "dark" ? { text: "dark" as const } : { text: "light" as const }),
     ...(txt(d.footer) ? { footer: txt(d.footer, 60) } : {}),
+    ...(hide.length ? { hide } : {}),
   };
 }
 

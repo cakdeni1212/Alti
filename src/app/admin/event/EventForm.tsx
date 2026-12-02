@@ -7,7 +7,7 @@ import { optionalFields, sponsorTiers, type EventItem, type ExtraField, type Opt
 import { shrinkImage, shrinkLogo } from "@/lib/shrink-image";
 import { PaymentEditor, emptyAccount, type PaymentDraft } from "@/components/PaymentEditor";
 import { BibCard } from "@/components/BibCard";
-import type { BibTheme } from "@/content/site";
+import { bibParts, type BibPart, type BibTheme } from "@/content/site";
 
 type Cat = {
   id: string;
@@ -95,6 +95,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     bibBg: event?.bibDesign?.bg ?? "",
     bibText: (event?.bibDesign?.text ?? "light") as "light" | "dark",
     bibFooter: event?.bibDesign?.footer ?? "",
+    bibHide: (event?.bibDesign?.hide ?? []) as BibPart[],
     timingPin: event?.timing?.pin ?? "",
     timingCps: (event?.timing?.checkpoints ?? []).map((c) => [c.name, c.km].filter(Boolean).join(" | ")).join("\n"),
     hasRoute: Boolean(event?.route),
@@ -170,7 +171,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
       rules: splitLines(f.rules),
       faq,
       bibPrefix: f.bibPrefix,
-      bibDesign: { theme: f.bibTheme, bg: f.bibBg, text: f.bibText, footer: f.bibFooter },
+      bibDesign: { theme: f.bibTheme, bg: f.bibBg, text: f.bibText, footer: f.bibFooter, hide: f.bibHide },
       sponsors: filledSponsors.map((sp) => ({ name: sp.name, logo: sp.logo, url: sp.url, tier: sp.tier, onBib: sp.onBib })),
       timing: {
         pin: f.timingPin,
@@ -643,6 +644,28 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
                 </Field>
               </>
             )}
+            <div>
+              <span className="label">Tampilkan di BIB</span>
+              <p className="mb-2 text-xs text-ink/55">Hilangkan centang untuk bagian yang sudah ada di gambar background. Nomor BIB selalu tampil.</p>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {(Object.entries(bibParts) as [BibPart, string][]).map(([part, label]) => (
+                  <label key={part} className="flex items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 accent-ember"
+                      checked={!f.bibHide.includes(part)}
+                      onChange={(e) => set("bibHide", e.target.checked ? f.bibHide.filter((x) => x !== part) : [...f.bibHide, part])}
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+              {f.bibHide.includes("qr") && (
+                <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
+                  ⚠️ Tanpa QR, panitia timing tidak bisa scan kamera — catat waktu dengan ketik nomor BIB manual.
+                </p>
+              )}
+            </div>
             <Field label="Teks bawah (opsional)" hint="mis. nama sponsor atau tagline event">
               <input className="input" value={f.bibFooter} onChange={(e) => set("bibFooter", e.target.value)} placeholder="mis. Didukung oleh …" maxLength={60} />
             </Field>
@@ -659,11 +682,12 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
                 bg: bibFile ? URL.createObjectURL(bibFile) : f.bibBg,
                 text: f.bibText,
                 footer: f.bibFooter,
+                hide: f.bibHide,
               }}
               sponsors={filledSponsors.map((sp) => ({ name: sp.name, onBib: sp.onBib, logo: sp.file ? URL.createObjectURL(sp.file) : sp.logo }))}
               qr={<QrPlaceholder />}
             />
-            <p className="mt-2 text-xs text-ink/50">QR asli berisi nomor BIB tiap peserta.</p>
+            {!f.bibHide.includes("qr") && <p className="mt-2 text-xs text-ink/50">QR asli berisi nomor BIB tiap peserta.</p>}
           </div>
         </div>
       </Section>

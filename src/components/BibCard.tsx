@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { BibDesign, Sponsor } from "@/content/site";
+import type { BibDesign, BibPart, Sponsor } from "@/content/site";
 import logo from "@/../public/logo-alti.png";
 
 type Props = {
@@ -44,6 +44,8 @@ const themes = {
  * Ukuran teks memakai container query, jadi proporsional di layar maupun saat dicetak.
  */
 export function BibCard({ bib, name, category, eventTitle, design, qr, sponsors = [], className = "" }: Props) {
+  const hidden = new Set(design?.hide ?? []);
+  const show = (part: BibPart) => !hidden.has(part);
   const logos = sponsors.filter((sp) => sp.onBib && sp.logo).slice(0, 10);
   const theme = design?.theme ?? "kaldera";
   const custom = theme === "custom" && design?.bg;
@@ -69,7 +71,7 @@ export function BibCard({ bib, name, category, eventTitle, design, qr, sponsors 
       )}
 
       {/* lubang peniti */}
-      {[
+      {show("holes") && [
         "left-[3cqw] top-[3cqw]",
         "right-[3cqw] top-[3cqw]",
         "left-[3cqw] bottom-[3cqw]",
@@ -80,7 +82,7 @@ export function BibCard({ bib, name, category, eventTitle, design, qr, sponsors 
 
       <div className="relative flex h-full flex-col px-[7cqw] pb-[5cqw] pt-[5cqw]">
         {/* header */}
-        <div className="flex items-center gap-[2cqw]">
+        {show("header") && <div className="flex items-center gap-[2cqw]">
           {!custom && (
             <span className={`shrink-0 rounded-[1.2cqw] bg-ink/90 p-[0.6cqw]`}>
               <Image src={logo} alt="" className="h-[9cqw] w-auto" />
@@ -90,19 +92,19 @@ export function BibCard({ bib, name, category, eventTitle, design, qr, sponsors 
             <div className={`truncate text-[2.4cqw] font-semibold uppercase tracking-[0.2em] ${t.sub}`}>ALTI Kab. Probolinggo</div>
             <div className="font-display truncate text-[4.4cqw] font-extrabold uppercase leading-tight">{eventTitle}</div>
           </div>
-        </div>
+        </div>}
 
         {/* nomor */}
         <div className="flex flex-1 items-center justify-between gap-[3cqw]">
           <div className="min-w-0">
             <div className={`font-display text-[24cqw] font-extrabold leading-[0.85] tracking-tight ${t.number}`}>{bib}</div>
-            <div className="font-display mt-[1.5cqw] truncate text-[6cqw] font-bold uppercase leading-none">{name}</div>
+            {show("name") && <div className="font-display mt-[1.5cqw] truncate text-[6cqw] font-bold uppercase leading-none">{name}</div>}
           </div>
-          <div className="shrink-0 rounded-[2cqw] bg-white p-[1.2cqw] shadow-sm [&_svg]:h-[19cqw] [&_svg]:w-[19cqw]">{qr}</div>
+          {show("qr") && <div className="shrink-0 rounded-[2cqw] bg-white p-[1.2cqw] shadow-sm [&_svg]:h-[19cqw] [&_svg]:w-[19cqw]">{qr}</div>}
         </div>
 
         {/* logo sponsor */}
-        {logos.length > 0 && (
+        {show("sponsors") && logos.length > 0 && (
           <div className="mb-[1.2cqw] flex items-center justify-center gap-x-[3.5cqw] overflow-hidden px-[2.5cqw]">
             {logos.map((sp, i) => (
               // eslint-disable-next-line @next/next/no-img-element
@@ -112,10 +114,10 @@ export function BibCard({ bib, name, category, eventTitle, design, qr, sponsors 
         )}
 
         {/* footer */}
-        <div className={`flex items-center justify-between gap-[2cqw] rounded-[1.5cqw] px-[2.5cqw] py-[1.2cqw] text-[2.6cqw] font-semibold uppercase tracking-wider ${t.band}`}>
+        {show("category") && <div className={`flex items-center justify-between gap-[2cqw] rounded-[1.5cqw] px-[2.5cqw] py-[1.2cqw] text-[2.6cqw] font-semibold uppercase tracking-wider ${t.band}`}>
           <span className="truncate">{category}</span>
           {design?.footer && <span className="truncate opacity-90">{design.footer}</span>}
-        </div>
+        </div>}
       </div>
     </div>
   );
