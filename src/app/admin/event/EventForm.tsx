@@ -7,7 +7,8 @@ import { optionalFields, sponsorTiers, type EventItem, type ExtraField, type Opt
 import { shrinkImage, shrinkLogo } from "@/lib/shrink-image";
 import { PaymentEditor, emptyAccount, type PaymentDraft } from "@/components/PaymentEditor";
 import { BibCard } from "@/components/BibCard";
-import { bibParts, type BibPart, type BibTheme } from "@/content/site";
+import { bibParts, certParts, defaultCert, type BibPart, type BibTheme, type CertDesign, type CertPart } from "@/content/site";
+import { CustomCertificate } from "@/components/Certificate";
 
 type Cat = {
   id: string;
@@ -96,6 +97,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     bibText: (event?.bibDesign?.text ?? "light") as "light" | "dark",
     bibFooter: event?.bibDesign?.footer ?? "",
     bibHide: (event?.bibDesign?.hide ?? []) as BibPart[],
+    certOn: Boolean(event?.certificate),
     timingPin: event?.timing?.pin ?? "",
     timingCps: (event?.timing?.checkpoints ?? []).map((c) => [c.name, c.km].filter(Boolean).join(" | ")).join("\n"),
     hasRoute: Boolean(event?.route),
@@ -138,6 +140,9 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [routeFile, setRouteFile] = useState<File | null>(null);
   const [bibFile, setBibFile] = useState<File | null>(null);
+  const [certFile, setCertFile] = useState<File | null>(null);
+  const [cert, setCert] = useState<CertDesign>(event?.certificate ?? defaultCert);
+  const setC = (patch: Partial<CertDesign>) => setCert((c) => ({ ...c, ...patch }));
   const [preparing, setPreparing] = useState(false);
 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
@@ -172,6 +177,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
       faq,
       bibPrefix: f.bibPrefix,
       bibDesign: { theme: f.bibTheme, bg: f.bibBg, text: f.bibText, footer: f.bibFooter, hide: f.bibHide },
+      certificate: f.certOn ? cert : null,
       sponsors: filledSponsors.map((sp) => ({ name: sp.name, logo: sp.logo, url: sp.url, tier: sp.tier, onBib: sp.onBib })),
       timing: {
         pin: f.timingPin,
@@ -200,6 +206,7 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
     if (posterFile) fd.set("posterFile", await shrinkImage(posterFile, 1600));
     if (routeFile && f.hasRoute) fd.set("routeFile", await shrinkImage(routeFile, 2000));
     if (bibFile && f.bibTheme === "custom") fd.set("bibFile", await shrinkImage(bibFile, 2400));
+    if (certFile && f.certOn) fd.set("certFile", await shrinkImage(certFile, 3508));
     if (qrisFile && f.ownPayment) fd.set("qrisFile", await shrinkImage(qrisFile, 1200));
     for (const [i, sp] of filledSponsors.entries()) {
       if (sp.file) fd.set(`sponsorFile${i}`, await shrinkLogo(sp.file));
@@ -690,6 +697,88 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
             {!f.bibHide.includes("qr") && <p className="mt-2 text-xs text-ink/50">QR asli berisi nomor BIB tiap peserta.</p>}
           </div>
         </div>
+      </Section>
+
+      {/* E-SERTIFIKAT */}
+      <Section title="E-sertifikat">
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ember" checked={f.certOn} onChange={(e) => set("certOn", e.target.checked)} />
+          <span>
+            <b>Pakai desain sertifikat sendiri</b>
+            <br />
+            <span className="text-ink/55">
+              Tanpa centang, sertifikat memakai template bawaan ALTI. Sertifikat bisa diunduh peserta setelah hasil lomba ditampilkan (menu
+              Hasil): finisher dapat waktu &amp; peringkat, DNF / over COT dapat sertifikat peserta.
+            </span>
+          </span>
+        </label>
+        {f.certOn && (
+          <div className="grid gap-6 md:grid-cols-[1fr_minmax(0,420px)]">
+            <div className="space-y-4">
+              <ImagePicker
+                label="Desain sertifikat (kosong)"
+                hint="A4 mendatar, ideal 3508 × 2480 px. Sudah berisi logo, judul, tanda tangan & sponsor — kosongkan area nama dan keterangan."
+                current={cert.bg ?? ""}
+                file={certFile}
+                onFile={setCertFile}
+                onRemove={() => { setC({ bg: undefined }); setCertFile(null); }}
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Warna tulisan">
+                  <div className="flex items-center gap-2">
+                    <input type="color" value={cert.color} onChange={(e) => setC({ color: e.target.value })} className="h-10 w-14 cursor-pointer rounded-lg border border-ink/15" />
+                    <input className="input font-mono" value={cert.color} maxLength={7} onChange={(e) => setC({ color: e.target.value })} />
+                  </div>
+                </Field>
+                <Field label={`Ukuran tulisan: ${cert.size}%`}>
+                  <input type="range" min={60} max={160} value={cert.size} onChange={(e) => setC({ size: Number(e.target.value) })} className="w-full accent-ember" />
+                </Field>
+                <Field label={`Posisi nama: ${cert.nameY}% dari atas`}>
+                  <input type="range" min={5} max={95} value={cert.nameY} onChange={(e) => setC({ nameY: Number(e.target.value) })} className="w-full accent-ember" />
+                </Field>
+                <Field label={`Posisi keterangan: ${cert.detailY}% dari atas`}>
+                  <input type="range" min={5} max={95} value={cert.detailY} onChange={(e) => setC({ detailY: Number(e.target.value) })} className="w-full accent-ember" />
+                </Field>
+              </div>
+              <div>
+                <span className="label">Keterangan yang ditulis</span>
+                <div className="grid gap-1.5 sm:grid-cols-3">
+                  {(Object.entries(certParts) as [CertPart, string][]).map(([part, label]) => (
+                    <label key={part} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-ember"
+                        checked={!(cert.hide ?? []).includes(part)}
+                        onChange={(e) => {
+                          const hide = cert.hide ?? [];
+                          setC({ hide: e.target.checked ? hide.filter((x) => x !== part) : [...hide, part] });
+                        }}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div>
+              <span className="label">Pratinjau (contoh finisher)</span>
+              <CustomCertificate
+                design={{ ...cert, bg: certFile ? URL.createObjectURL(certFile) : cert.bg }}
+                data={{
+                  name: "Nama Peserta Lengkap",
+                  kind: "finisher",
+                  category: cats[0]?.name || "Kategori",
+                  time: "05:12:33",
+                  rank: "3 (#2 putra)",
+                  pace: "8:55 /km",
+                  bib: `${(f.bibPrefix || f.title.trim()[0] || "A").toUpperCase()}001`,
+                }}
+                className="rounded-lg border border-ink/10"
+              />
+              {!cert.bg && !certFile && <p className="mt-2 text-xs text-ember">Upload desain dulu — tanpa gambar, peserta tetap dapat template bawaan.</p>}
+            </div>
+          </div>
+        )}
       </Section>
 
       {/* RUNDOWN & KETENTUAN */}

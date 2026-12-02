@@ -1,4 +1,4 @@
-import type { EventItem } from "@/content/site";
+import { resultsOfficial, type EventItem } from "@/content/site";
 import type { RaceStatus, Registration, TimingRecord } from "@/lib/db/types";
 
 export type ResultStatus = "FINISHED" | "OVER_COT" | "RACING" | "NOT_STARTED" | RaceStatus;
@@ -93,7 +93,7 @@ export function pointTimes(records: TimingRecord[]) {
 }
 
 export function computeResults(event: EventItem, regs: Registration[], records: TimingRecord[]): RunnerResult[] {
-  const official = event.results?.official === true;
+  const official = resultsOfficial(event);
   const guns = gunTimes(records);
   const cps = event.timing?.checkpoints ?? [];
 

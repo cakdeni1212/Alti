@@ -196,7 +196,7 @@ export function ResultsView({ slug, live, categories, checkpoints, results }: Pr
               >
                 Bagikan
               </button>
-              {(open.status === "FINISHED" || open.status === "OVER_COT") && (
+              {(open.status === "FINISHED" || open.status === "OVER_COT" || open.status === "DNF") && (
                 <Link href={`/event/${slug}/hasil/${open.bib}`} className="btn-primary flex-1">🏅 Sertifikat</Link>
               )}
             </div>

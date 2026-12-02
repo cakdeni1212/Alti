@@ -1,5 +1,5 @@
 import "server-only";
-import { bibParts, optionalFields, sponsorTiers, type BibPart, type Category, type EventItem, type ExtraField, type OptionalField } from "@/content/site";
+import { bibParts, certParts, defaultCert, optionalFields, sponsorTiers, type BibPart, type CertPart, type Category, type EventItem, type ExtraField, type OptionalField } from "@/content/site";
 import { tanggal } from "@/lib/format";
 import { cleanPayment } from "@/lib/payment";
 
@@ -30,6 +30,26 @@ function cleanBibDesign(v: unknown): EventItem["bibDesign"] {
     ...(theme === "custom" && txt(d.bg) ? { bg: txt(d.bg, 300) } : {}),
     ...(d.text === "dark" ? { text: "dark" as const } : { text: "light" as const }),
     ...(txt(d.footer) ? { footer: txt(d.footer, 60) } : {}),
+    ...(hide.length ? { hide } : {}),
+  };
+}
+
+function cleanCert(v: unknown): EventItem["certificate"] {
+  if (!v || typeof v !== "object") return undefined;
+  const d = v as Record<string, unknown>;
+  const clamp = (x: unknown, lo: number, hi: number, def: number) => {
+    const n = Number(x);
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : def;
+  };
+  const bg = txt(d.bg, 300);
+  const color = typeof d.color === "string" && /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : defaultCert.color;
+  const hide = (Array.isArray(d.hide) ? d.hide : []).filter((x): x is CertPart => typeof x === "string" && x in certParts);
+  return {
+    ...(/^(\/|https:\/\/)/.test(bg) ? { bg } : {}),
+    color,
+    nameY: clamp(d.nameY, 5, 95, defaultCert.nameY),
+    detailY: clamp(d.detailY, 5, 95, defaultCert.detailY),
+    size: clamp(d.size, 60, 160, 100),
     ...(hide.length ? { hide } : {}),
   };
 }
@@ -219,6 +239,7 @@ export function cleanEvent(raw: Record<string, unknown>): { event?: EventItem; e
       : {}),
     ...(bibPrefix ? { bibPrefix } : {}),
     bibDesign: cleanBibDesign(raw.bibDesign),
+    ...(cleanCert(raw.certificate) ? { certificate: cleanCert(raw.certificate) } : {}),
     sponsors,
     ...(raw.wna === true ? { wna: true } : {}),
     ...(pay.payment ? { payment: pay.payment } : {}),

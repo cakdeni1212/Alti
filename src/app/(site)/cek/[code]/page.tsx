@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCategory } from "@/content/site";
+import { getCategory, resultsVisible } from "@/content/site";
 import { paymentFor } from "@/lib/payment";
 import { isExpired, payDeadline, quotaFor, waitlistPosition } from "@/lib/quota";
 import { Countdown } from "./Countdown";
@@ -160,6 +160,15 @@ export default async function StatusPage({ params, searchParams }: PageProps<"/c
         </div>
       ) : reg.status === "paid" ? (
         <div className="card mt-6 p-6">
+          {event && resultsVisible(event) && reg.bib && (
+            <Link
+              href={`/event/${event.slug}/hasil/${reg.bib}`}
+              className="mb-5 flex items-center justify-between gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-200 hover:bg-emerald-100"
+            >
+              <span>🏅 Hasil lomba sudah keluar — lihat waktumu &amp; download e-sertifikat</span>
+              <span aria-hidden>→</span>
+            </Link>
+          )}
           <h2 className="text-3xl font-bold">{fill(event?.paidMessage?.title) || "Kamu resmi terdaftar ✅"}</h2>
           {event?.paidMessage?.body ? (
             <div className="mt-2 space-y-3 text-ink/70">

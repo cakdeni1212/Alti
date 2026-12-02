@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { raceDayReached, resultsOfficial, resultsVisible } from "@/content/site";
+import { tanggal } from "@/lib/format";
 import { requireAdmin } from "@/lib/auth";
 import { getAllEvents } from "@/lib/events";
 import { db } from "@/lib/db";
@@ -52,7 +54,11 @@ export default async function AdminResultsPage({ searchParams }: PageProps<"/adm
   const recent = [...records].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 30);
   const nameByBib = new Map(results.map((r) => [r.bib, r.name]));
   const show = event.results?.show === true;
-  const official = event.results?.official === true;
+  const auto = event.results?.auto !== false;
+  const visible = resultsVisible(event);
+  const dayReached = raceDayReached(event);
+  const official = resultsOfficial(event);
+  const hariH = event.date ? tanggal(event.date) : "";
 
   return (
     <>
@@ -65,7 +71,7 @@ export default async function AdminResultsPage({ searchParams }: PageProps<"/adm
         <div className="mt-4 flex flex-wrap gap-2">
           <Link href={`/timing/${event.slug}`} target="_blank" className="btn-primary">📷 Buka halaman scan</Link>
           <Link href={`/admin/bib?event=${event.slug}`} className="btn-ghost">🖨 Cetak BIB + QR</Link>
-          {show && <Link href={`/event/${event.slug}/hasil`} target="_blank" className="btn-ghost">Lihat hasil publik ↗</Link>}
+          {visible && <Link href={`/event/${event.slug}/hasil`} target="_blank" className="btn-ghost">Lihat hasil publik ↗</Link>}
           {paidNoBib > 0 && (
             <form action={assignBibsAction}>
               <input type="hidden" name="slug" value={event.slug} />
@@ -84,8 +90,37 @@ export default async function AdminResultsPage({ searchParams }: PageProps<"/adm
           <section className="card p-5">
             <h2 className="text-xl font-bold">Halaman hasil</h2>
             <div className="mt-3 space-y-3 text-sm">
-              <Toggle slug={event.slug} field="show" on={show} label="Tampilkan hasil di website" hint="Hasil live ikut berubah saat scan masuk." />
-              <Toggle slug={event.slug} field="official" on={official} label="Hasil resmi (official)" hint="Peserta tanpa catatan finish otomatis DNF / DNS." />
+              {event.date && event.timing && (
+                <Toggle
+                  slug={event.slug}
+                  field="auto"
+                  on={auto}
+                  label="Otomatis tampil di hari H"
+                  hint={`Hasil live muncul sendiri mulai ${hariH} pukul 00.00 WIB.`}
+                />
+              )}
+              <Toggle
+                slug={event.slug}
+                field="show"
+                on={show}
+                label="Tampilkan sekarang"
+                hint={show ? "Hasil tampil di website sekarang juga." : "Nyalakan untuk menampilkan sebelum hari H (mis. uji coba)."}
+              />
+              <Toggle
+                slug={event.slug}
+                field="official"
+                on={official}
+                disabled={!dayReached}
+                label="Hasil resmi (official)"
+                hint={dayReached ? "Peserta tanpa catatan finish otomatis DNF / DNS, e-sertifikat bisa diunduh." : `Terkunci sampai hari H (${hariH}).`}
+              />
+              <p className={`rounded-lg px-3 py-2 text-xs ${visible ? "bg-emerald-50 text-emerald-900" : "bg-sand text-ink/60"}`}>
+                {visible
+                  ? `Status: hasil ${official ? "resmi" : "LIVE"} tampil di website.`
+                  : auto && event.date && event.timing
+                    ? `Status: tersembunyi — otomatis tampil ${hariH}.`
+                    : "Status: tersembunyi dari publik."}
+              </p>
             </div>
           </section>
 
@@ -235,7 +270,7 @@ function TimeInput({ form, name, value, placeholder }: { form: string; name: str
   );
 }
 
-function Toggle({ slug, field, on, label, hint }: { slug: string; field: string; on: boolean; label: string; hint: string }) {
+function Toggle({ slug, field, on, label, hint, disabled }: { slug: string; field: string; on: boolean; label: string; hint: string; disabled?: boolean }) {
   return (
     <form action={setResultsVisibilityAction} className="flex items-start justify-between gap-3">
       <input type="hidden" name="slug" value={slug} />
@@ -246,7 +281,8 @@ function Toggle({ slug, field, on, label, hint }: { slug: string; field: string;
         <div className="text-xs text-ink/50">{hint}</div>
       </div>
       <button
-        className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-ok" : "bg-ink/20"}`}
+        disabled={disabled}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-40 ${on ? "bg-ok" : "bg-ink/20"}`}
         aria-label={`${label}: ${on ? "aktif" : "nonaktif"}`}
       >
         <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "left-[22px]" : "left-0.5"}`} />

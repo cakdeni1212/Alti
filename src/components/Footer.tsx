@@ -17,6 +17,7 @@ export async function Footer() {
           <h3 className="font-display text-lg font-bold text-white">Menu</h3>
           <ul className="mt-3 space-y-2 text-sm">
             <li><Link href="/event" className="hover:text-white">Event & Latber</Link></li>
+            <li><Link href="/hasil" className="hover:text-white">Hasil Lomba</Link></li>
             <li><Link href="/cek" className="hover:text-white">Cek Pendaftaran</Link></li>
             <li><Link href="/profil" className="hover:text-white">Profil & Pengurus</Link></li>
             <li><Link href="/galeri" className="hover:text-white">Galeri</Link></li>

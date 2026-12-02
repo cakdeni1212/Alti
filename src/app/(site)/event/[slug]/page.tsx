@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eventStatus, sponsorTiers, type Sponsor, type SponsorTier } from "@/content/site";
+import { eventStatus, resultsVisible, sponsorTiers, type Sponsor, type SponsorTier } from "@/content/site";
 import { getEventBySlug } from "@/lib/events";
 import { getProfile } from "@/lib/profile";
 import { rupiah, tanggal, waLink } from "@/lib/format";
@@ -42,7 +42,7 @@ export default async function EventDetail({ params }: PageProps<"/event/[slug]">
             <Info k="Lokasi" v={e.location} />
             <Info k="Kumpul" v={`${e.gatherTime} · ${e.meetingPoint}`} />
           </dl>
-          {e.results?.show && (
+          {resultsVisible(e) && (
             <Link href={`/event/${e.slug}/hasil`} className="btn-light mt-6 mr-3">⏱️ Lihat hasil lomba</Link>
           )}
           {shown === "soldout" && (

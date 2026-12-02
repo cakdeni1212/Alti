@@ -9,6 +9,7 @@ const nav = [
   { href: "/", label: "Beranda" },
   { href: "/profil", label: "Profil" },
   { href: "/event", label: "Event" },
+  { href: "/hasil", label: "Hasil" },
   { href: "/galeri", label: "Galeri" },
   { href: "/kontak", label: "Kontak" },
 ];
@@ -16,7 +17,9 @@ const nav = [
 export function Header() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const isResult = path === "/hasil" || /^\/event\/[^/]+\/hasil/.test(path);
+  const active = (href: string) =>
+    href === "/" ? path === "/" : href === "/hasil" ? isResult : href === "/event" ? path.startsWith(href) && !isResult : path.startsWith(href);
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-ink/90 backdrop-blur">

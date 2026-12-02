@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { randomInt, randomUUID } from "crypto";
-import { eventStatus, getCategory, jerseySizes, bloodTypes, showField, citizenKeys, priceFor, type Citizenship } from "@/content/site";
+import { eventStatus, getCategory, jerseySizes, bloodTypes, showField, citizenKeys, priceFor, raceDayReached, todayWib, type Citizenship } from "@/content/site";
 import { getAllEvents, getEventBySlug } from "@/lib/events";
 import { cleanEvent, slugify } from "@/lib/event-input";
 import { cleanProfile } from "@/lib/profile";
@@ -483,6 +483,8 @@ export async function saveEventAction(_prev: EventFormState, fd: FormData): Prom
     if (routeImg && event.route) event.route.image = routeImg;
     const bibBg = await uploadImage(fd, "bibFile");
     if (bibBg && event.bibDesign) event.bibDesign.bg = bibBg;
+    const certBg = await uploadImage(fd, "certFile");
+    if (certBg && event.certificate) event.certificate.bg = certBg;
     if (raw.payment) {
       const qris = await uploadImage(fd, "qrisFile");
       if (qris) event.payment = { accounts: [], note: "", ...event.payment, qris };
@@ -565,8 +567,12 @@ export async function setResultsVisibilityAction(fd: FormData) {
   const event = await getEventBySlug(str(fd, "slug"), true);
   if (!event) return;
   const field = str(fd, "field");
+  const key = field === "official" ? "official" : field === "auto" ? "auto" : "show";
+  const value = str(fd, "value") === "1";
+  // hasil resmi dikunci sampai hari H, supaya peserta tidak tercap DNS sebelum lomba
+  if (key === "official" && value && !raceDayReached(event)) return;
   const cur = event.results ?? { show: false, official: false };
-  const next = { ...cur, [field === "official" ? "official" : "show"]: str(fd, "value") === "1" };
+  const next = { ...cur, [key]: value, ...(key === "official" ? { officialOn: value ? todayWib() : undefined } : {}) };
   await db.saveEvent({ ...event, results: next });
   revalidateEvent(event.slug);
   revalidateResults(event.slug);

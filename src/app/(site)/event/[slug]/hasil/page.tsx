@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { resultsOfficial, resultsVisible } from "@/content/site";
 import { notFound } from "next/navigation";
 import { getEventBySlug } from "@/lib/events";
 import { db } from "@/lib/db";
@@ -19,7 +20,7 @@ export default async function ResultsPage({ params }: PageProps<"/event/[slug]/h
   const event = await getEventBySlug(slug);
   if (!event) notFound();
 
-  if (!event.results?.show) {
+  if (!resultsVisible(event)) {
     return (
       <div className="mx-auto max-w-md px-5 py-24 text-center">
         <p className="text-5xl">⏱️</p>
@@ -33,7 +34,7 @@ export default async function ResultsPage({ params }: PageProps<"/event/[slug]/h
   const [regs, records] = await Promise.all([db.list(event.slug), db.listTiming(event.slug)]);
   const results = computeResults(event, regs, records);
   const gun = gunTimes(records);
-  const official = event.results.official;
+  const official = resultsOfficial(event);
 
   return (
     <>

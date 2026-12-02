@@ -166,6 +166,32 @@ export const bibParts = {
 } as const;
 export type BibPart = keyof typeof bibParts;
 
+/** E-sertifikat: gambar desain panitia + teks yang ditulis website di atasnya */
+export type CertDesign = {
+  /** Gambar sertifikat kosong, A4 mendatar (3508 × 2480 px ideal) */
+  bg?: string;
+  /** Warna tulisan, hex */
+  color: string;
+  /** Posisi tengah nama (persen dari atas) */
+  nameY: number;
+  /** Posisi tengah keterangan (persen dari atas) */
+  detailY: number;
+  /** Skala ukuran tulisan, 60–160 (%) */
+  size: number;
+  /** Bagian keterangan yang disembunyikan */
+  hide?: CertPart[];
+};
+export const certParts = {
+  label: "Label FINISHER / PESERTA",
+  category: "Kategori",
+  time: "Waktu finish",
+  rank: "Peringkat",
+  pace: "Pace",
+  bib: "Nomor BIB",
+} as const;
+export type CertPart = keyof typeof certParts;
+export const defaultCert: CertDesign = { color: "#1b1530", nameY: 48, detailY: 62, size: 100 };
+
 export type SponsorTier = "utama" | "sponsor" | "partner";
 export const sponsorTiers: Record<SponsorTier, string> = {
   utama: "Sponsor utama",
@@ -217,6 +243,8 @@ export type EventItem = {
   wna?: boolean;
   /** Rekening khusus event ini (kosong = pakai rekening di Pengaturan) */
   payment?: PaymentInfo;
+  /** Desain e-sertifikat (kosong = template bawaan) */
+  certificate?: CertDesign;
   /** Pesan untuk peserta setelah pembayaran diverifikasi (kosong = teks bawaan) */
   paidMessage?: { title?: string; body?: string };
   /** Sponsor & partner event (tampil di halaman event & BIB) */
@@ -227,7 +255,11 @@ export type EventItem = {
     checkpoints: { id: string; name: string; km?: string }[];
   };
   /** Halaman hasil lomba */
-  results?: { show: boolean; official: boolean };
+  /**
+   * show: tampilkan sekarang (manual) · auto: otomatis tampil mulai hari H (kosong = ya)
+   * official: hasil resmi — hanya berlaku jika dinyalakan pada/after hari H (officialOn)
+   */
+  results?: { show: boolean; official: boolean; auto?: boolean; officialOn?: string };
   /** Pengaturan formulir pendaftaran (kosong = semua kolom standar tampil) */
   form?: RegForm;
   /** Event tampil di website publik (false = draft/disembunyikan) */
@@ -413,6 +445,27 @@ export function getCategory(event: EventItem, id: string) {
 }
 
 export type EventStatus = "open" | "upcoming" | "closed" | "past";
+
+/** Tanggal hari ini di WIB, format YYYY-MM-DD */
+export function todayWib(now = new Date()) {
+  return new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+}
+/** Hari H sudah tiba (event tanpa tanggal dianggap sudah) */
+export function raceDayReached(e: EventItem, now = new Date()) {
+  return !e.date || todayWib(now) >= e.date;
+}
+/** Halaman hasil tampil ke publik: dinyalakan manual, atau otomatis mulai hari H (khusus event yang memakai timing) */
+export function resultsVisible(e: EventItem, now = new Date()) {
+  return e.results?.show === true || (e.results?.auto !== false && !!e.date && !!e.timing && raceDayReached(e, now));
+}
+/**
+ * Hasil resmi hanya berlaku kalau dinyalakan pada/sesudah hari H.
+ * Centang lama yang dinyalakan sebelum hari H diabaikan, supaya peserta tidak dicap DNS/DNF saat lomba masih berjalan.
+ */
+export function resultsOfficial(e: EventItem, now = new Date()) {
+  const on = e.results?.officialOn;
+  return e.results?.official === true && !!on && (!e.date || on >= e.date) && raceDayReached(e, now);
+}
 
 export function eventStatus(e: EventItem, now = new Date()): EventStatus {
   const today = now.toISOString().slice(0, 10);
