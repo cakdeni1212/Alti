@@ -141,7 +141,18 @@ const SKIP = /^(NATIONAL LEAGUE|Category|Dist(ance)?\/M\+|Gender Ranking|Race Ti
 
 function parseBlock(date: string, b: string[]): ItraResult | null {
   const at = (re: RegExp) => b.findIndex((l) => re.test(l));
-  const di = b.findIndex((l) => DIST.test(l));
+  // jarak bisa satu baris ("102 km / 3160 m+") atau terpecah dua baris di tampilan desktop ("102 km /" lalu "3160 m+")
+  let di = b.findIndex((l) => DIST.test(l));
+  let distText = di >= 0 ? b[di] : "";
+  let distEnd = di;
+  if (di < 0) {
+    const j = b.findIndex((l, k) => /km\s*\/?$/i.test(l) && DIST.test(`${l} ${b[k + 1] ?? ""}`));
+    if (j >= 0) {
+      di = j;
+      distText = `${b[j]} ${b[j + 1]}`;
+      distEnd = j + 1;
+    }
+  }
   let race: string | undefined;
   let category: string | undefined;
   const ci = at(/^Category$/i);
@@ -160,7 +171,7 @@ function parseBlock(date: string, b: string[]): ItraResult | null {
   if (!race || DIST.test(race) || /^Dist/i.test(race)) return null;
   const r: ItraResult = { date, race, ...(category ? { category } : {}) };
   if (di >= 0) {
-    const d = b[di].match(DIST)!;
+    const d = distText.match(DIST)!;
     r.distanceKm = dec(d[1]);
     r.elevationM = int(d[2]);
   }
@@ -180,7 +191,7 @@ function parseBlock(date: string, b: string[]): ItraResult | null {
     }
   } else if (di >= 0) {
     // tanpa label: setelah jarak → poin endurance, peringkat gender, waktu, skor
-    const tail = b.slice(di + 1);
+    const tail = b.slice(distEnd + 1);
     const t = tail.findIndex((l) => TIME.test(l));
     if (t >= 0) {
       r.time = tail[t];
