@@ -35,10 +35,12 @@ const isNum = (s: string) => /^\+?[\d.,]+$/.test(s);
 
 export function parseItraText(text: string): ParsedItra {
   const lines = text
-    .replace(/ /g, " ")
+    .replace(/\u00a0/g, " ")
+    // teks yang tersalin sebagai markdown: [nama](url) → nama
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .split(/\r?\n|\t/)
-    .map((l) => l.trim())
-    .filter(Boolean);
+    .map((l) => l.trim().replace(/^[*•-]\s+/, "").trim())
+    .filter((l) => l && l !== "*");
   const out: ParsedItra = { data: {}, results: [], found: [] };
   const idx = (re: RegExp, from = 0) => {
     for (let i = from; i < lines.length; i++) if (re.test(lines[i])) return i;
@@ -66,6 +68,13 @@ export function parseItraText(text: string): ParsedItra {
   const piHead = idx(/^ITRA Performance Index$/i);
   if (piHead >= 0) {
     for (let i = piHead + 1; i < Math.min(lines.length, piHead + 15); i++) {
+      const glued = lines[i].match(/^(\d{1,4})\s*((?:elite|expert|advanced|intermediate|beginner|novice|confirmed)\b.*)$/i);
+      if (glued && Number(glued[1]) > 0 && Number(glued[1]) <= 1000) {
+        out.data.pi = Number(glued[1]);
+        out.data.level = glued[2].trim();
+        out.found.push("Performance Index");
+        break;
+      }
       if (/^\d{1,4}$/.test(lines[i])) {
         const pi = Number(lines[i]);
         if (pi > 0 && pi <= 1000) {
@@ -126,35 +135,58 @@ export function parseItraText(text: string): ParsedItra {
   return out;
 }
 
+const DIST = /([\d.,]+)\s*km\s*\/\s*\+?([\d.,]+)\s*m/i;
+const CATEGORY = /^(\d+\s?[KM]|XXS|XS|S|M|L|XL|XXL|Marathon|Half Marathon|Ultra|Sprint|Vertical)$/i;
+const SKIP = /^(NATIONAL LEAGUE|Category|Dist(ance)?\/M\+|Gender Ranking|Race Time|Race Score|Endurance Points|[A-Z]{3})$/i;
+
 function parseBlock(date: string, b: string[]): ItraResult | null {
   const at = (re: RegExp) => b.findIndex((l) => re.test(l));
+  const di = b.findIndex((l) => DIST.test(l));
   let race: string | undefined;
   let category: string | undefined;
   const ci = at(/^Category$/i);
   if (ci >= 0) {
+    // format berlabel (tampilan HP / tab Overview lama)
     category = b[ci + 1];
     race = b[ci + 2];
   } else {
-    race = b.find((l) => !isNum(l) && l.length > 3 && !/^(Distance|Gender|Race|NATIONAL LEAGUE)/i.test(l));
+    // format tabel (tampilan desktop): kategori, nama race, liga, negara, jarak, poin, peringkat, waktu, skor
+    const head = (di >= 0 ? b.slice(0, di) : b).filter((l) => !SKIP.test(l) && !/^\d+$/.test(l));
+    if (head[0] && CATEGORY.test(head[0]) && head.length > 1) {
+      category = head[0];
+      race = head[1];
+    } else race = head.find((l) => !CATEGORY.test(l)) ?? head[0];
   }
-  if (!race || /^Distance/i.test(race)) return null;
+  if (!race || DIST.test(race) || /^Dist/i.test(race)) return null;
   const r: ItraResult = { date, race, ...(category ? { category } : {}) };
-  const d = b.map((l) => l.match(/([\d.,]+)\s*km\s*\/\s*\+?([\d.,]+)\s*m/i)).find(Boolean);
-  if (d) {
+  if (di >= 0) {
+    const d = b[di].match(DIST)!;
     r.distanceKm = dec(d[1]);
     r.elevationM = int(d[2]);
   }
+
   const gi = at(/^Gender Ranking$/i);
-  if (gi >= 0) {
-    const v = b[gi + 1] ?? "";
-    if (/^\d+$/.test(v)) r.genderRank = Number(v);
-    else if (/^(DNF|DNS|DQ)$/i.test(v)) r.dnf = true;
-  }
   const ti = at(/^Race Time$/i);
-  if (ti >= 0) {
-    const v = b[ti + 1] ?? "";
-    if (TIME.test(v)) r.time = v;
-    else if (/^(DNF|DNS|DQ)$/i.test(v)) r.dnf = true;
+  if (gi >= 0 || ti >= 0) {
+    if (gi >= 0) {
+      const v = b[gi + 1] ?? "";
+      if (/^\d+$/.test(v)) r.genderRank = Number(v);
+      else if (/^(DNF|DNS|DQ)$/i.test(v)) r.dnf = true;
+    }
+    if (ti >= 0) {
+      const v = b[ti + 1] ?? "";
+      if (TIME.test(v)) r.time = v;
+      else if (/^(DNF|DNS|DQ)$/i.test(v)) r.dnf = true;
+    }
+  } else if (di >= 0) {
+    // tanpa label: setelah jarak → poin endurance, peringkat gender, waktu, skor
+    const tail = b.slice(di + 1);
+    const t = tail.findIndex((l) => TIME.test(l));
+    if (t >= 0) {
+      r.time = tail[t];
+      const rank = tail[t - 1];
+      if (t >= 2 && rank && /^\d+$/.test(rank)) r.genderRank = Number(rank);
+    } else if (tail.some((l) => /^(DNF|DNS|DQ)$/i.test(l))) r.dnf = true;
   }
   if (r.time) delete r.dnf;
   return r;
@@ -163,7 +195,10 @@ function parseBlock(date: string, b: string[]): ItraResult | null {
 /** Gabungkan hasil lama & baru (tempel berkali-kali tidak membuat dobel). Terbaru di atas. */
 export function mergeResults(old: ItraResult[], add: ItraResult[]): ItraResult[] {
   const key = (r: ItraResult) => `${r.date}|${r.race.toLowerCase().replace(/\s+/g, " ")}`;
-  const map = new Map(old.map((r) => [key(r), r]));
+  // buang baris lama yang salah baca (tanpa jarak) bila tanggal yang sama kini terbaca lengkap
+  const fresh = new Set(add.filter((r) => r.distanceKm !== undefined).map((r) => r.date));
+  const kept = old.filter((r) => !(fresh.has(r.date) && r.distanceKm === undefined));
+  const map = new Map(kept.map((r) => [key(r), r]));
   for (const r of add) map.set(key(r), { ...map.get(key(r)), ...r });
   return [...map.values()].sort((a, b) => b.date.localeCompare(a.date) || a.race.localeCompare(b.race));
 }
