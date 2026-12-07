@@ -1,4 +1,6 @@
 import type { EventItem, OrgProfile, PaymentInfo } from "@/content/site";
+import type { Athlete } from "@/lib/athlete";
+import type { Transaction } from "@/lib/finance";
 
 export type RegStatus = "pending" | "uploaded" | "paid" | "rejected" | "waitlist";
 
@@ -130,4 +132,19 @@ export interface Store {
   offerSlot(code: string): Promise<void>;
   /** Hapus pendaftaran beserta file bukti transfernya (permanen) */
   deleteRegistration(code: string): Promise<void>;
+
+  /** Database atlet */
+  listAthletes(): Promise<Athlete[]>;
+  getAthlete(slug: string): Promise<Athlete | null>;
+  saveAthlete(a: Athlete): Promise<void>;
+  deleteAthlete(slug: string): Promise<void>;
+
+  /** Catatan keuangan (uang kas) */
+  listFinance(): Promise<Transaction[]>;
+  getFinance(id: string): Promise<Transaction | null>;
+  saveFinance(t: Transaction): Promise<void>;
+  deleteFinance(id: string): Promise<void>;
+  /** Simpan nota/bukti transaksi (privat), mengembalikan path untuk readProof */
+  saveReceipt(file: File): Promise<string>;
+  deleteReceipt(path: string): Promise<void>;
 }

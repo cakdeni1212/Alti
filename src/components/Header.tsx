@@ -10,6 +10,7 @@ const nav = [
   { href: "/profil", label: "Profil" },
   { href: "/event", label: "Event" },
   { href: "/hasil", label: "Hasil" },
+  { href: "/atlet", label: "Atlet" },
   { href: "/galeri", label: "Galeri" },
   { href: "/kontak", label: "Kontak" },
 ];
@@ -27,7 +28,7 @@ export function Header() {
         <Link href="/" onClick={() => setOpen(false)}>
           <Logo light />
         </Link>
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 lg:flex">
           {nav.map((n) => (
             <Link
               key={n.href}
@@ -44,7 +45,7 @@ export function Header() {
           </Link>
         </nav>
         <button
-          className="rounded-lg p-2 text-white md:hidden"
+          className="rounded-lg p-2 text-white lg:hidden"
           onClick={() => setOpen((v) => !v)}
           aria-label="Menu"
           aria-expanded={open}
@@ -55,7 +56,7 @@ export function Header() {
         </button>
       </div>
       {open && (
-        <nav className="border-t border-white/10 px-5 pb-4 md:hidden">
+        <nav className="border-t border-white/10 px-5 pb-4 lg:hidden">
           {nav.map((n) => (
             <Link
               key={n.href}

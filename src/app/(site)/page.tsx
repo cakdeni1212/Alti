@@ -7,6 +7,8 @@ import { EventCard } from "@/components/EventCard";
 import { quotaFor, type Quota } from "@/lib/quota";
 import { rupiah } from "@/lib/format";
 import { getProfile } from "@/lib/profile";
+import { getPublicAthletes } from "@/lib/athletes";
+import { AthleteCard } from "./atlet/AthleteList";
 
 // singkat agar status kuota (SOLD OUT / sisa slot) cepat ter-update
 export const revalidate = 60;
@@ -29,6 +31,7 @@ export default async function Home() {
     if (e && eventStatus(e) === "open") quotas.set(e.slug, await quotaFor(e));
   const fq = featured ? quotas.get(featured.slug) : undefined;
   const featuredOpen = featured && eventStatus(featured) === "open" && !fq?.soldOut;
+  const topAthletes = (await getPublicAthletes()).slice(0, 6);
 
   return (
     <>
@@ -131,6 +134,28 @@ export default async function Home() {
           ))}
         </div>
       </section>
+
+      {/* ATLET */}
+      {topAthletes.length > 0 && (
+        <section className="mx-auto max-w-6xl px-5 pb-16">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="eyebrow">Database atlet</p>
+              <h2 className="mt-2 text-4xl font-bold">Atlet Probolinggo</h2>
+              <p className="mt-1 text-sm text-ink/60">Peringkat berdasarkan poin ITRA.</p>
+            </div>
+            <Link href="/atlet" className="hidden text-sm font-semibold text-ember hover:underline sm:block">
+              Semua atlet →
+            </Link>
+          </div>
+          <div className="mt-6 grid gap-3 md:grid-cols-2">
+            {topAthletes.map((a, i) => (
+              <AthleteCard key={a.slug} a={a} rank={i + 1} />
+            ))}
+          </div>
+          <Link href="/atlet" className="btn-ghost mt-5 sm:hidden">Semua atlet →</Link>
+        </section>
+      )}
 
       {/* KENAPA IKUT */}
       <section className="bg-ink text-white">

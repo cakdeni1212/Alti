@@ -8,6 +8,8 @@ import { getAllEvents, getEventBySlug } from "@/lib/events";
 import { cleanEvent, slugify } from "@/lib/event-input";
 import { cleanProfile } from "@/lib/profile";
 import { cleanPayment } from "@/lib/payment";
+import { cleanAthleteInput, uniqueSlug } from "@/lib/athletes";
+import { cleanTxInput } from "@/lib/finance-server";
 import { isActiveEntry, isExpired, quotaFrom } from "@/lib/quota";
 import { assignAllBibs, assignBib } from "@/lib/bib";
 import { timingLogin } from "@/lib/timing-auth";
@@ -626,4 +628,114 @@ export async function deleteTimingAction(fd: FormData) {
   await requireAdmin();
   await db.deleteTiming(str(fd, "id"));
   revalidateResults(str(fd, "slug"));
+}
+
+/* ---------------- DATABASE ATLET (admin) ---------------- */
+
+export type AthleteFormState = { error?: string; errors?: string[] };
+
+function revalidateAthletes(slug?: string) {
+  revalidatePath("/");
+  revalidatePath("/atlet");
+  if (slug) revalidatePath(`/atlet/${slug}`);
+  revalidatePath("/admin/atlet");
+}
+
+export async function saveAthleteAction(_prev: AthleteFormState, fd: FormData): Promise<AthleteFormState> {
+  await requireAdmin();
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(String(fd.get("data") ?? "{}"));
+  } catch {
+    return { error: "Data form rusak, coba muat ulang halaman." };
+  }
+  const { errors, value } = cleanAthleteInput(raw);
+  if (errors.length) return { error: "Periksa kembali data atlet.", errors };
+
+  const original = typeof raw.originalSlug === "string" ? await db.getAthlete(raw.originalSlug) : null;
+  let photo = value.photo;
+  try {
+    photo = (await uploadImage(fd, "photoFile")) ?? photo;
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Gagal upload foto." };
+  }
+  // data ITRA baru ditempel → catat tanggal update
+  const itra = value.itra && raw.itraTouched === true ? { ...value.itra, updatedAt: new Date().toISOString() } : value.itra;
+  const now = new Date().toISOString();
+  const slug = original?.slug ?? (await uniqueSlug(value.name));
+  await db.saveAthlete({
+    ...value,
+    photo,
+    itra,
+    slug,
+    createdAt: original?.createdAt ?? now,
+    updatedAt: now,
+  });
+  revalidateAthletes(slug);
+  redirect(`/admin/atlet/${slug}?tersimpan=1`);
+}
+
+export async function deleteAthleteAction(fd: FormData) {
+  await requireAdmin();
+  const slug = str(fd, "slug");
+  if (str(fd, "confirm") !== "HAPUS") redirect(`/admin/atlet/${slug}?konfirmasi=1`);
+  const a = await db.getAthlete(slug);
+  if (a) await db.deleteAthlete(slug);
+  revalidateAthletes(slug);
+  redirect(`/admin/atlet?dihapus=${encodeURIComponent(a?.name ?? slug)}`);
+}
+
+/* ---------------- KEUANGAN / UANG KAS (admin) ---------------- */
+
+export type TxFormState = { error?: string; errors?: string[] };
+
+const RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+
+export async function saveTxAction(_prev: TxFormState, fd: FormData): Promise<TxFormState> {
+  await requireAdmin();
+  const { errors, value } = cleanTxInput(fd);
+  if (errors.length) return { error: "Periksa kembali isian transaksi.", errors };
+
+  const id = str(fd, "id");
+  const original = id ? await db.getFinance(id) : null;
+  if (id && !original) return { error: "Transaksi yang diedit tidak ditemukan." };
+
+  let receipt = original?.receipt;
+  const f = fd.get("receiptFile");
+  if (f instanceof File && f.size > 0) {
+    if (!RECEIPT_TYPES.includes(f.type)) return { error: "Nota harus foto (JPG/PNG/WEBP) atau PDF." };
+    if (f.size > 5 * 1024 * 1024) return { error: "Ukuran nota maksimal 5 MB." };
+    try {
+      const saved = await db.saveReceipt(f);
+      if (receipt) await db.deleteReceipt(receipt).catch(() => {});
+      receipt = saved;
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : "Gagal upload nota." };
+    }
+  } else if (str(fd, "removeReceipt") === "1" && receipt) {
+    await db.deleteReceipt(receipt).catch(() => {});
+    receipt = undefined;
+  }
+
+  const now = new Date().toISOString();
+  await db.saveFinance({
+    ...value,
+    receipt,
+    id: original?.id ?? randomUUID(),
+    createdAt: original?.createdAt ?? now,
+    updatedAt: now,
+  });
+  revalidatePath("/admin/keuangan");
+  redirect(`/admin/keuangan?tersimpan=${value.type}`);
+}
+
+export async function deleteTxAction(fd: FormData) {
+  await requireAdmin();
+  const t = await db.getFinance(str(fd, "id"));
+  if (t) {
+    if (t.receipt) await db.deleteReceipt(t.receipt).catch(() => {});
+    await db.deleteFinance(t.id);
+  }
+  revalidatePath("/admin/keuangan");
+  redirect("/admin/keuangan?dihapus=1");
 }

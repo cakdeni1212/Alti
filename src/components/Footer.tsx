@@ -18,6 +18,7 @@ export async function Footer() {
           <ul className="mt-3 space-y-2 text-sm">
             <li><Link href="/event" className="hover:text-white">Event & Latber</Link></li>
             <li><Link href="/hasil" className="hover:text-white">Hasil Lomba</Link></li>
+            <li><Link href="/atlet" className="hover:text-white">Atlet Probolinggo</Link></li>
             <li><Link href="/cek" className="hover:text-white">Cek Pendaftaran</Link></li>
             <li><Link href="/profil" className="hover:text-white">Profil & Pengurus</Link></li>
             <li><Link href="/galeri" className="hover:text-white">Galeri</Link></li>

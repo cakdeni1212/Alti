@@ -96,6 +96,24 @@ create table if not exists public.timing_records (
 create index if not exists timing_event_idx on public.timing_records (event_slug, bib);
 alter table public.timing_records enable row level security;
 
+-- ---------------------------------------------------------
+-- Database atlet (Des 2026) — dikelola lewat Admin → Atlet
+-- ---------------------------------------------------------
+create table if not exists public.athletes (
+  slug        text primary key,
+  data        jsonb not null,
+  updated_at  timestamptz not null default now()
+);
+alter table public.athletes enable row level security;
+
+-- Catatan keuangan / uang kas (Des 2026) — dikelola lewat Admin → Keuangan
+create table if not exists public.finance (
+  id          text primary key,
+  data        jsonb not null,
+  updated_at  timestamptz not null default now()
+);
+alter table public.finance enable row level security;
+
 -- Waiting list (Nov 2026): izinkan status 'waitlist' di database yang sudah ada
 alter table public.registrations drop constraint if exists registrations_status_check;
 alter table public.registrations add constraint registrations_status_check

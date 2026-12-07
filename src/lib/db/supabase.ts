@@ -10,8 +10,12 @@ import {
   type TimingRecord,
 } from "./types";
 import type { EventItem } from "@/content/site";
+import type { Athlete } from "@/lib/athlete";
+import type { Transaction } from "@/lib/finance";
 
 const BUCKET = "bukti-transfer";
+const ATHLETES = "athletes";
+const FINANCE = "finance";
 const TABLE = "registrations";
 
 let client: SupabaseClient | null = null;
@@ -210,5 +214,53 @@ export const supabaseStore: Store = {
     if (row.proof_path && !files.includes(row.proof_path)) files.push(row.proof_path);
     if (files.length) await sb().storage.from(BUCKET).remove(files);
     check(await sb().from(TABLE).delete().eq("code", code));
+  },
+
+  async listAthletes() {
+    const rows = check(await sb().from(ATHLETES).select("data").limit(5000)) as { data: Athlete }[];
+    return rows.map((r) => r.data);
+  },
+
+  async getAthlete(slug) {
+    const row = check(await sb().from(ATHLETES).select("data").eq("slug", slug).maybeSingle()) as { data: Athlete } | null;
+    return row?.data ?? null;
+  },
+
+  async saveAthlete(a) {
+    check(await sb().from(ATHLETES).upsert({ slug: a.slug, data: a, updated_at: new Date().toISOString() }));
+  },
+
+  async deleteAthlete(slug) {
+    check(await sb().from(ATHLETES).delete().eq("slug", slug));
+  },
+
+  async listFinance() {
+    const rows = check(await sb().from(FINANCE).select("data").limit(10000)) as { data: Transaction }[];
+    return rows.map((r) => r.data);
+  },
+
+  async getFinance(id) {
+    const row = check(await sb().from(FINANCE).select("data").eq("id", id).maybeSingle()) as { data: Transaction } | null;
+    return row?.data ?? null;
+  },
+
+  async saveFinance(t) {
+    check(await sb().from(FINANCE).upsert({ id: t.id, data: t, updated_at: new Date().toISOString() }));
+  },
+
+  async deleteFinance(id) {
+    check(await sb().from(FINANCE).delete().eq("id", id));
+  },
+
+  async saveReceipt(file) {
+    // bucket privat yang sama dengan bukti transfer peserta
+    const name = `keuangan/${crypto.randomUUID()}.${extOf(file.type)}`;
+    const up = await sb().storage.from(BUCKET).upload(name, file, { contentType: file.type });
+    if (up.error) throw new Error(up.error.message);
+    return name;
+  },
+
+  async deleteReceipt(p) {
+    await sb().storage.from(BUCKET).remove([p]);
   },
 };

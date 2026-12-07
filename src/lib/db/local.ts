@@ -11,6 +11,8 @@ import {
   type TimingRecord,
 } from "./types";
 import type { EventItem } from "@/content/site";
+import type { Athlete } from "@/lib/athlete";
+import type { Transaction } from "@/lib/finance";
 
 /**
  * Penyimpanan lokal untuk development (tanpa Supabase).
@@ -71,6 +73,31 @@ async function readTiming(): Promise<TimingRecord[]> {
   } catch {
     return [];
   }
+}
+
+const ATHLETES = path.join(DIR, "athletes.json");
+
+async function readAthletes(): Promise<Athlete[]> {
+  try {
+    return JSON.parse(await fs.readFile(ATHLETES, "utf8"));
+  } catch {
+    return [];
+  }
+}
+
+const FINANCE = path.join(DIR, "finance.json");
+
+async function readFinance(): Promise<Transaction[]> {
+  try {
+    return JSON.parse(await fs.readFile(FINANCE, "utf8"));
+  } catch {
+    return [];
+  }
+}
+
+async function writeFinance(rows: Transaction[]) {
+  await fs.mkdir(DIR, { recursive: true });
+  await fs.writeFile(FINANCE, JSON.stringify(rows, null, 2));
 }
 
 async function patchReg(code: string, patch: Partial<Registration>) {
@@ -280,4 +307,62 @@ export const localStore: Store = {
       if (row.proof_path) await fs.rm(path.join(UPLOADS, path.basename(row.proof_path)), { force: true });
       await writeAll(rows.filter((r) => r.code !== code));
     }),
+
+  async listAthletes() {
+    return readAthletes();
+  },
+
+  async getAthlete(slug) {
+    return (await readAthletes()).find((a) => a.slug === slug) ?? null;
+  },
+
+  saveAthlete: (a) =>
+    locked(async () => {
+      const rows = await readAthletes();
+      const i = rows.findIndex((r) => r.slug === a.slug);
+      if (i >= 0) rows[i] = a;
+      else rows.push(a);
+      await fs.mkdir(DIR, { recursive: true });
+      await fs.writeFile(ATHLETES, JSON.stringify(rows, null, 2));
+    }),
+
+  deleteAthlete: (slug) =>
+    locked(async () => {
+      const rows = (await readAthletes()).filter((r) => r.slug !== slug);
+      await fs.mkdir(DIR, { recursive: true });
+      await fs.writeFile(ATHLETES, JSON.stringify(rows, null, 2));
+    }),
+
+  async listFinance() {
+    return readFinance();
+  },
+
+  async getFinance(id) {
+    return (await readFinance()).find((t) => t.id === id) ?? null;
+  },
+
+  saveFinance: (t) =>
+    locked(async () => {
+      const rows = await readFinance();
+      const i = rows.findIndex((r) => r.id === t.id);
+      if (i >= 0) rows[i] = t;
+      else rows.push(t);
+      await writeFinance(rows);
+    }),
+
+  deleteFinance: (id) =>
+    locked(async () => {
+      await writeFinance((await readFinance()).filter((r) => r.id !== id));
+    }),
+
+  async saveReceipt(file) {
+    await fs.mkdir(UPLOADS, { recursive: true });
+    const name = `kas-${randomUUID()}.${extOf(file.type)}`;
+    await fs.writeFile(path.join(UPLOADS, name), Buffer.from(await file.arrayBuffer()));
+    return name;
+  },
+
+  async deleteReceipt(p) {
+    await fs.rm(path.join(UPLOADS, path.basename(p)), { force: true });
+  },
 };
