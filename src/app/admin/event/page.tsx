@@ -66,8 +66,9 @@ export default async function AdminEventList() {
                       <span className="font-display text-2xl font-bold">{filled}</span>
                       <span className="text-ink/45"> / {quota} pendaftar</span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       <Link href={`/admin?event=${e.slug}`} className="btn-ghost px-3 py-2 text-xs">Peserta</Link>
+                      <Link href={`/admin/hasil?event=${e.slug}`} className="btn-ghost px-3 py-2 text-xs">⏱️ Hasil</Link>
                       <form action={togglePublishAction}>
                         <input type="hidden" name="slug" value={e.slug} />
                         <button className="btn-ghost px-3 py-2 text-xs">{draft ? "Tampilkan" : "Sembunyikan"}</button>

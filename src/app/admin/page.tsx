@@ -81,6 +81,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             <EventSelect value={slug} options={events.map((e) => ({ slug: e.slug, title: e.title }))} />
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link href={`/admin/hasil?event=${slug}`} className="btn-ghost">⏱️ Hasil lomba</Link>
             <Link href={`/admin/event/${slug}`} className="btn-ghost">Edit event</Link>
             <a href={`/admin/export?event=${slug}`} className="btn-primary">⬇ Export Excel (CSV)</a>
           </div>
