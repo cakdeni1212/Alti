@@ -668,6 +668,9 @@ export async function saveAthleteAction(_prev: AthleteFormState, fd: FormData): 
     photo,
     itra,
     slug,
+    // disimpan admin → bukan lagi kiriman baru
+    ...(original?.source ? { source: original.source } : {}),
+    ...(original?.consentAt ? { consentAt: original.consentAt } : {}),
     createdAt: original?.createdAt ?? now,
     updatedAt: now,
   });
@@ -738,4 +741,56 @@ export async function deleteTxAction(fd: FormData) {
   }
   revalidatePath("/admin/keuangan");
   redirect("/admin/keuangan?dihapus=1");
+}
+
+/* ---------------- FORM PENDAFTARAN ATLET (publik) ---------------- */
+
+export type AthleteSignupState = { error?: string; errors?: string[]; values?: Record<string, string> };
+
+export async function submitAthleteAction(_prev: AthleteSignupState, fd: FormData): Promise<AthleteSignupState> {
+  const values: Record<string, string> = {};
+  for (const k of ["name", "gender", "birthYear", "city", "community", "bio", "itraId", "phone"]) values[k] = str(fd, k);
+  if (str(fd, "website")) redirect("/atlet/daftar?terkirim=1"); // jebakan bot
+
+  const { errors, value } = cleanAthleteInput({ ...values, published: false });
+  if (!value.city) errors.push("Kecamatan / kota wajib diisi.");
+  if (!value.itraId) errors.push("ITRA ID wajib diisi (lihat cara mencarinya di bawah kolom).");
+  if (!value.phone) errors.push("Nomor WhatsApp wajib diisi.");
+  if (fd.get("consent") !== "on") errors.push("Centang persetujuan agar profilmu boleh ditampilkan.");
+  if (errors.length) return { error: "Periksa kembali isian kamu.", errors, values };
+
+  const all = await db.listAthletes().catch(() => null);
+  if (!all) return { error: "Pendaftaran atlet belum bisa dipakai. Coba lagi nanti atau hubungi admin.", values };
+  const dup = all.find((a) => (a.itraId && a.itraId === value.itraId) || (a.phone && a.phone === value.phone));
+  if (dup)
+    return {
+      error: `Data ini sudah terdaftar atas nama “${dup.name}”. Kalau ingin mengubah data, hubungi admin ALTI Probolinggo.`,
+      values,
+    };
+  if (all.filter((a) => a.pending).length >= 300)
+    return { error: "Antrean pendaftaran sedang penuh. Coba lagi beberapa hari lagi atau hubungi admin.", values };
+
+  let photo: string | undefined;
+  try {
+    photo = await uploadImage(fd, "photoFile");
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Gagal upload foto.", values };
+  }
+  const now = new Date().toISOString();
+  const slug = await uniqueSlug(value.name);
+  await db.saveAthlete({
+    ...value,
+    itra: undefined,
+    note: undefined,
+    published: false,
+    ...(photo ? { photo } : {}),
+    slug,
+    source: "form",
+    pending: true,
+    consentAt: now,
+    createdAt: now,
+    updatedAt: now,
+  });
+  revalidatePath("/admin/atlet");
+  redirect("/atlet/daftar?terkirim=1");
 }

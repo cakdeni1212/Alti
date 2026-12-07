@@ -35,6 +35,16 @@ export default async function AdminAtletDetail({ params, searchParams }: PagePro
           <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">Data atlet tersimpan ✓</p>
         )}
 
+        {athlete?.pending && (
+          <div className="mt-4 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-950 ring-1 ring-sky-200">
+            <p className="font-semibold">🆕 Didaftarkan sendiri oleh atlet{athlete.consentAt ? ` · ${tanggal(athlete.consentAt)}` : ""} — sudah setuju profilnya ditampilkan.</p>
+            <p className="mt-1">
+              Tugas admin: klik <b>Buka profil ITRA ↗</b>, salin halamannya (Pilih semua → Salin), tempel di kotak ITRA lalu klik <b>Baca teks ITRA</b>.
+              Cek datanya, centang <b>Tampilkan di website</b>, lalu <b>Simpan</b>.
+            </p>
+          </div>
+        )}
+
         <div className="mt-6">
           <AthleteForm athlete={athlete} />
         </div>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getPublicAthletes } from "@/lib/athletes";
 import { PageHero } from "@/components/PageHero";
 import { AthleteList } from "./AthleteList";
@@ -26,6 +27,13 @@ export default async function AtletPage() {
         ) : (
           <AthleteList athletes={athletes} />
         )}
+        <div className="card mt-10 flex flex-col items-center justify-between gap-4 p-6 text-center md:flex-row md:text-left">
+          <div>
+            <h2 className="text-2xl font-bold">Pelari trail Probolinggo?</h2>
+            <p className="mt-1 text-sm text-ink/60">Daftarkan profilmu — cukup isi data & ITRA ID, poin dan riwayat race dilengkapi pengurus.</p>
+          </div>
+          <Link href="/atlet/daftar" className="btn-primary shrink-0">Daftarkan profil atlet →</Link>
+        </div>
         <p className="mt-10 text-center text-xs text-ink/45">
           Poin & peringkat bersumber dari ITRA (International Trail Running Association), diperbarui berkala oleh pengurus.
         </p>

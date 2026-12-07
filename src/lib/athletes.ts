@@ -23,7 +23,8 @@ export async function getPublicAthletes(): Promise<PublicAthlete[]> {
 
 export async function uniqueSlug(name: string, except?: string) {
   const base = slugify(name);
-  const taken = new Set((await getAthletes()).map((a) => a.slug).filter((s) => s !== except));
+  // "daftar" & "baru" dipakai sebagai alamat halaman
+  const taken = new Set(["daftar", "baru", ...(await getAthletes()).map((a) => a.slug).filter((s) => s !== except)]);
   let s = base;
   for (let i = 2; taken.has(s); i++) s = `${base}-${i}`;
   return s;

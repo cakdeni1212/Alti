@@ -4,19 +4,22 @@ import { getAthletes } from "@/lib/athletes";
 import { byPi, fmtNum, initials, isStale, STALE_DAYS } from "@/lib/athlete";
 import { tanggal } from "@/lib/format";
 import { AdminBar } from "../AdminBar";
+import { CopyLink } from "./CopyLink";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminAtletPage({ searchParams }: PageProps<"/admin/atlet">) {
   await requireAdmin();
   const { q, dihapus } = await searchParams;
-  const all = (await getAthletes()).sort(byPi);
+  // kiriman baru dari atlet di paling atas
+  const all = (await getAthletes()).sort((a, b) => Number(!!b.pending) - Number(!!a.pending) || byPi(a, b));
+  const fresh = all.filter((a) => a.pending).length;
   const query = typeof q === "string" ? q.trim().toLowerCase() : "";
   const list = query
     ? all.filter((a) => [a.name, a.community, a.city, a.itraId ?? ""].some((s) => s.toLowerCase().includes(query)))
     : all;
   const year = String(new Date().getFullYear());
-  const stale = all.filter((a) => isStale(a)).length;
+  const stale = all.filter((a) => !a.pending && isStale(a)).length;
   const hidden = all.filter((a) => !a.published).length;
 
   return (
@@ -43,6 +46,16 @@ export default async function AdminAtletPage({ searchParams }: PageProps<"/admin
         {typeof dihapus === "string" && (
           <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">Atlet “{dihapus}” sudah dihapus.</p>
         )}
+        {fresh > 0 && (
+          <p className="mt-4 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-950 ring-1 ring-sky-200">
+            🆕 <b>{fresh} atlet baru</b> mendaftar sendiri lewat form (baris biru, paling atas). Buka → tempel profil ITRA → centang Tampilkan → Simpan.
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm ring-1 ring-ink/10">
+          <span className="text-ink/60">Link form untuk atlet (bagikan ke grup WA):</span>
+          <a href="/atlet/daftar" target="_blank" className="font-mono font-semibold text-ember hover:underline">/atlet/daftar ↗</a>
+          <CopyLink path="/atlet/daftar" />
+        </div>
         {stale > 0 && (
           <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
             🟡 {stale} atlet data ITRA-nya belum diperbarui lebih dari {STALE_DAYS} hari (baris kuning). Buka atlet → tempel ulang profil ITRA.
@@ -82,7 +95,7 @@ export default async function AdminAtletPage({ searchParams }: PageProps<"/admin
                   const old = isStale(a);
                   const races = a.itra?.results.filter((r) => r.date.startsWith(year)).length ?? 0;
                   return (
-                    <tr key={a.slug} className={old ? "bg-amber-50/70" : "hover:bg-sand/60"}>
+                    <tr key={a.slug} className={a.pending ? "bg-sky-50" : old ? "bg-amber-50/70" : "hover:bg-sand/60"}>
                       <td className="px-4 py-3 text-ink/40">{i + 1}</td>
                       <td className="px-4 py-3">
                         <Link href={`/admin/atlet/${a.slug}`} className="flex items-center gap-3">
@@ -109,9 +122,13 @@ export default async function AdminAtletPage({ searchParams }: PageProps<"/admin
                         {a.itra?.updatedAt ? tanggal(a.itra.updatedAt, { month: "short" }) : a.itraId ? <span className="text-amber-700">Belum pernah</span> : <span className="text-ink/35">–</span>}
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`chip ${a.published ? "bg-emerald-100 text-emerald-900" : "bg-ink/10 text-ink/60"}`}>
-                          {a.published ? "Tampil" : "Disembunyikan"}
-                        </span>
+                        {a.pending ? (
+                          <span className="chip bg-sky-200 text-sky-950">🆕 Baru dari form</span>
+                        ) : (
+                          <span className={`chip ${a.published ? "bg-emerald-100 text-emerald-900" : "bg-ink/10 text-ink/60"}`}>
+                            {a.published ? "Tampil" : "Disembunyikan"}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   );

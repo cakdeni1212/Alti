@@ -61,15 +61,21 @@ export type Athlete = {
   phone?: string;
   /** Catatan internal admin */
   note?: string;
+  /** "form" = didaftarkan sendiri oleh atlet lewat /atlet/daftar */
+  source?: "form";
+  /** true = kiriman atlet yang belum diproses admin (belum tempel ITRA / belum ditampilkan) */
+  pending?: boolean;
+  /** Waktu atlet menyetujui profilnya ditampilkan di website */
+  consentAt?: string;
   createdAt: string;
   updatedAt: string;
 };
 
 /** Versi publik: tanpa nomor HP & catatan admin */
-export type PublicAthlete = Omit<Athlete, "phone" | "note">;
+export type PublicAthlete = Omit<Athlete, "phone" | "note" | "consentAt" | "pending">;
 export function toPublic(a: Athlete): PublicAthlete {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { phone, note, ...rest } = a;
+  const { phone, note, consentAt, pending, ...rest } = a;
   return rest;
 }
 
