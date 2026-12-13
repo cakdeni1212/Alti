@@ -111,6 +111,8 @@ async function patchReg(code: string, patch: Partial<Registration>) {
 export const localStore: Store = {
   kind: "local",
 
+  updateRegistration: (code, patch) => locked(() => patchReg(code, patch)),
+
   setBib: (code, bib) => locked(() => patchReg(code, { bib })),
   setRaceStatus: (code, race_status) => locked(() => patchReg(code, { race_status })),
 

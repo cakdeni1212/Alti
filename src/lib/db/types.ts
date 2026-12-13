@@ -26,6 +26,10 @@ export type TimingRecord = {
 
 export type NewTiming = Omit<TimingRecord, "id" | "created_at">;
 
+/** Kunci di `answers`: riwayat edit data oleh admin (JSON, hanya untuk admin) */
+export const EDIT_LOG_KEY = "_riwayat_edit";
+export type EditLogEntry = { at: string; reason: string; changes: { field: string; from: string; to: string }[] };
+
 /** Kunci di `answers`: waktu panitia menawarkan slot ke peserta waiting list */
 export const OFFERED_KEY = "_ditawarkan";
 
@@ -130,6 +134,8 @@ export interface Store {
   setStatus(code: string, status: RegStatus, note?: string): Promise<void>;
   /** Waiting list → dapat slot: status jadi "pending", batas bayar dihitung dari sekarang */
   offerSlot(code: string): Promise<void>;
+  /** Ubah data identitas peserta (oleh admin) */
+  updateRegistration(code: string, patch: Partial<Registration>): Promise<void>;
   /** Hapus pendaftaran beserta file bukti transfernya (permanen) */
   deleteRegistration(code: string): Promise<void>;
 

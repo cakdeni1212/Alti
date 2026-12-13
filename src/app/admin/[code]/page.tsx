@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { citizenOf, getCategory } from "@/content/site";
+import { bloodTypes, citizenOf, getCategory, jerseySizes, showField } from "@/content/site";
 import { getEventBySlug } from "@/lib/events";
-import { db, statusLabel, type RegStatus } from "@/lib/db";
+import { db, EDIT_LOG_KEY, statusLabel, type EditLogEntry, type RegStatus } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { isExpired, payDeadline, quotaFrom, waitlistPosition } from "@/lib/quota";
 import { headers } from "next/headers";
@@ -10,6 +10,7 @@ import { ageOn, rupiah, tanggal, tanggalJam, waLink } from "@/lib/format";
 import { offerSlotAction, setStatusAction } from "@/app/actions";
 import { AdminBar } from "../AdminBar";
 import { DeleteRegistration } from "./DeleteRegistration";
+import { EditRegistration } from "./EditRegistration";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,10 @@ export default async function AdminDetail({ params, searchParams }: PageProps<"/
     `${deadline ? ` sebelum ${tanggalJam(deadline.toISOString())} WIB` : ""} lewat link berikut:\n${statusUrl}\n\n` +
     `Lewat batas waktu, slot akan ditawarkan ke antrean berikutnya. Terima kasih!`;
   const age = ageOn(r.birth_date, event?.date ? new Date(event.date) : new Date());
+  let editLog: EditLogEntry[] = [];
+  try {
+    editLog = JSON.parse(r.answers?.[EDIT_LOG_KEY] ?? "[]");
+  } catch {}
 
   return (
     <>
@@ -63,6 +68,18 @@ export default async function AdminDetail({ params, searchParams }: PageProps<"/
 
         <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_380px]">
           <div className="space-y-5">
+            {sp.diedit && (
+              <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">
+                Data peserta sudah diubah ✓ Hasil lomba & e-sertifikat otomatis memakai data baru.
+              </p>
+            )}
+            <EditRegistration
+              r={r}
+              idNumber={cz.idNumber}
+              showId={!!cz.idNumber || (event ? showField(event, "identity") : false)}
+              jerseySizes={jerseySizes}
+              bloodTypes={bloodTypes}
+            />
             <section className="card p-6">
               <h2 className="text-2xl font-bold">Data peserta</h2>
               <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
@@ -103,6 +120,27 @@ export default async function AdminDetail({ params, searchParams }: PageProps<"/
                     );
                   })}
                 </dl>
+              </section>
+            )}
+            {editLog.length > 0 && (
+              <section className="card p-6">
+                <h2 className="text-2xl font-bold">Riwayat perubahan</h2>
+                <p className="mt-1 text-xs text-ink/50">Hanya terlihat admin.</p>
+                <ol className="mt-4 space-y-4 text-sm">
+                  {[...editLog].reverse().map((e, i) => (
+                    <li key={i} className="border-l-2 border-amber-300 pl-4">
+                      <div className="font-semibold">{tanggalJam(e.at)} WIB</div>
+                      <div className="text-ink/70">Alasan: {e.reason}</div>
+                      <ul className="mt-1 space-y-0.5">
+                        {e.changes.map((c, j) => (
+                          <li key={j}>
+                            <span className="text-ink/55">{c.field}:</span> <s className="text-ink/45">{c.from || "–"}</s> → <b>{c.to || "–"}</b>
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ol>
               </section>
             )}
             {r.emergency_name && <section className="card p-6">

@@ -189,6 +189,10 @@ export const supabaseStore: Store = {
     return { body: await res.data.arrayBuffer(), contentType: res.data.type || "application/octet-stream" };
   },
 
+  async updateRegistration(code, patch) {
+    check(await sb().from(TABLE).update(patch).eq("code", code));
+  },
+
   async setStatus(code, status, note) {
     const patch: Record<string, unknown> = {
       status,

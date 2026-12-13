@@ -13,7 +13,7 @@ import { cleanTxInput } from "@/lib/finance-server";
 import { isActiveEntry, isExpired, quotaFrom } from "@/lib/quota";
 import { assignAllBibs, assignBib } from "@/lib/bib";
 import { timingLogin } from "@/lib/timing-auth";
-import { db, type NewTiming, type RegStatus, type TimingPoint } from "@/lib/db";
+import { db, EDIT_LOG_KEY, type EditLogEntry, type NewTiming, type RegStatus, type Registration, type TimingPoint } from "@/lib/db";
 import { ageOn, normalizePhone } from "@/lib/format";
 import { checkPassword, endSession, requireAdmin, startSession } from "@/lib/auth";
 
@@ -793,4 +793,77 @@ export async function submitAthleteAction(_prev: AthleteSignupState, fd: FormDat
   });
   revalidatePath("/admin/atlet");
   redirect("/atlet/daftar?terkirim=1");
+}
+
+/* ---------------- EDIT DATA PESERTA (admin) ---------------- */
+
+export type EditRegState = { error?: string; errors?: string[] };
+
+const EDIT_FIELDS: { key: keyof Registration; label: string }[] = [
+  { key: "full_name", label: "Nama lengkap" },
+  { key: "bib_name", label: "Nama BIB" },
+  { key: "gender", label: "Jenis kelamin" },
+  { key: "birth_date", label: "Tanggal lahir" },
+  { key: "city", label: "Kota" },
+  { key: "community", label: "Komunitas" },
+  { key: "email", label: "Email" },
+  { key: "phone", label: "WhatsApp" },
+  { key: "jersey_size", label: "Jersey" },
+  { key: "blood_type", label: "Gol. darah" },
+  { key: "medical_notes", label: "Riwayat medis" },
+  { key: "emergency_name", label: "Kontak darurat" },
+  { key: "emergency_relation", label: "Hubungan kontak darurat" },
+  { key: "emergency_phone", label: "Nomor kontak darurat" },
+];
+
+export async function updateRegistrationAction(_prev: EditRegState, fd: FormData): Promise<EditRegState> {
+  await requireAdmin();
+  const code = str(fd, "code");
+  const r = await db.getByCode(code);
+  if (!r) return { error: "Pendaftaran tidak ditemukan." };
+
+  const errors: string[] = [];
+  const next: Partial<Registration> = {};
+  for (const { key } of EDIT_FIELDS) (next as Record<string, string>)[key] = str(fd, key).slice(0, key === "medical_notes" ? 500 : 120);
+  next.email = (next.email ?? "").toLowerCase();
+  if (!next.full_name) errors.push("Nama lengkap wajib diisi.");
+  if (next.gender !== "L" && next.gender !== "P") errors.push("Pilih jenis kelamin.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(next.birth_date ?? "") || Number.isNaN(Date.parse(next.birth_date!))) errors.push("Tanggal lahir belum benar.");
+  if (next.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.email)) errors.push("Email tidak valid.");
+  next.phone = normalizePhone(next.phone ?? "");
+  if (!/^\d{9,15}$/.test(next.phone)) errors.push("Nomor WhatsApp belum benar.");
+  if (next.emergency_phone) next.emergency_phone = normalizePhone(next.emergency_phone);
+  const reason = str(fd, "reason").slice(0, 300);
+  if (!reason) errors.push("Alasan perubahan wajib diisi (mis. joki / pakai data orang lain).");
+
+  // NIK / paspor disimpan di answers
+  const idKey = citizenKeys.id;
+  const oldId = r.answers?.[idKey] ?? "";
+  const newId = fd.has("id_number") ? str(fd, "id_number").replace(/\s/g, "").slice(0, 30) : oldId;
+  if (errors.length) return { error: "Periksa kembali isian.", errors };
+
+  const changes: EditLogEntry["changes"] = [];
+  for (const { key, label } of EDIT_FIELDS) {
+    const from = String(r[key] ?? "");
+    const to = String(next[key] ?? "");
+    if (from !== to) changes.push({ field: label, from, to });
+  }
+  if (newId !== oldId) changes.push({ field: "NIK / paspor", from: oldId, to: newId });
+  if (!changes.length) return { error: "Tidak ada data yang berubah." };
+
+  let log: EditLogEntry[] = [];
+  try {
+    log = JSON.parse(r.answers?.[EDIT_LOG_KEY] ?? "[]");
+  } catch {}
+  log.push({ at: new Date().toISOString(), reason, changes });
+  const answers: Record<string, string> = { ...r.answers, [EDIT_LOG_KEY]: JSON.stringify(log.slice(-50)) };
+  if (newId) answers[idKey] = newId;
+  else delete answers[idKey];
+
+  await db.updateRegistration(code, { ...next, answers });
+  revalidateResults(r.event_slug);
+  revalidatePath("/hasil");
+  revalidatePath(`/event/${r.event_slug}/hasil/${r.bib ?? ""}`);
+  revalidatePath("/admin");
+  redirect(`/admin/${encodeURIComponent(code)}?diedit=1`);
 }
