@@ -145,14 +145,26 @@ export function computeResults(event: EventItem, regs: Registration[], records: 
 
   // urutan: finished (waktu tercepat) → over COT → di jalur (checkpoint terjauh dulu) → lainnya
   const order: Record<ResultStatus, number> = { FINISHED: 0, OVER_COT: 1, RACING: 2, NOT_STARTED: 3, DNF: 4, DQ: 5, DNS: 6 };
-  const progress = (r: RunnerResult) => Object.values(r.splits).filter((v) => v !== null).length;
-  list.sort(
-    (a, b) =>
+  // posisi di jalur: CP terjauh (urutan rute) yang sudah dilewati + waktu tempuh saat sampai di CP itu
+  const furthest = (r: RunnerResult) => {
+    for (let i = cps.length - 1; i >= 0; i--) {
+      const v = r.splits[cps[i].id];
+      if (v !== null && v !== undefined) return { idx: i, ms: v };
+    }
+    return { idx: -1, ms: Infinity };
+  };
+  const pos = new Map(list.map((r) => [r.code, furthest(r)]));
+  list.sort((a, b) => {
+    const pa = pos.get(a.code)!;
+    const pb = pos.get(b.code)!;
+    return (
       order[a.status] - order[b.status] ||
       (a.chipMs ?? Infinity) - (b.chipMs ?? Infinity) ||
-      progress(b) - progress(a) ||
-      a.bib.localeCompare(b.bib),
-  );
+      pb.idx - pa.idx || // CP lebih jauh di atas
+      pa.ms - pb.ms || // CP sama → yang lebih dulu sampai di atas
+      a.bib.localeCompare(b.bib)
+    );
+  });
 
   for (const cat of event.categories) {
     let rank = 0;
