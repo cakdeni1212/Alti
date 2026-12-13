@@ -18,7 +18,9 @@ export type RunnerResult = {
   /** waktu tempuh (ms) */
   chipMs: number | null;
   splits: Record<string, number | null>; // checkpoint id → waktu tempuh (ms) sejak start
-  rank: number | null; // peringkat kategori
+  rank: number | null; // peringkat kategori (resmi, hanya yang FINISHED)
+  /** posisi sementara di kategori: finished + over COT + di jalur (untuk kolom # saat race berjalan) */
+  position: number | null;
   genderRank: number | null;
   paceSecPerKm: number | null;
   distanceKm: number;
@@ -137,6 +139,7 @@ export function computeResults(event: EventItem, regs: Registration[], records: 
         chipMs,
         splits,
         rank: null,
+        position: null,
         genderRank: null,
         paceSecPerKm: chipMs && distanceKm ? chipMs / 1000 / distanceKm : null,
         distanceKm,
@@ -168,9 +171,12 @@ export function computeResults(event: EventItem, regs: Registration[], records: 
 
   for (const cat of event.categories) {
     let rank = 0;
+    let pos = 0;
     const g: Record<string, number> = { L: 0, P: 0 };
     for (const r of list) {
-      if (r.categoryId !== cat.id || r.status !== "FINISHED") continue;
+      if (r.categoryId !== cat.id) continue;
+      if (r.status === "FINISHED" || r.status === "OVER_COT" || r.status === "RACING") r.position = ++pos;
+      if (r.status !== "FINISHED") continue;
       r.rank = ++rank;
       r.genderRank = ++g[r.gender];
     }

@@ -133,7 +133,7 @@ export function ResultsView({ slug, live, categories, checkpoints, results }: Pr
           <li key={r.bib}>
             <button onClick={() => setOpen(r)} className={`card flex w-full items-center gap-4 p-4 text-left transition hover:border-ink/25 ${r.rank && r.rank <= 3 ? "bg-amber-50/60" : ""}`}>
               <span className={`font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl font-bold ${r.rank && r.rank <= 3 ? medal[r.rank - 1] : "bg-sand text-ink/60"}`}>
-                {r.rank ?? "–"}
+                {r.rank ?? r.position ?? "–"}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold uppercase">{r.name}</span>

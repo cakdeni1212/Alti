@@ -185,7 +185,7 @@ export default async function AdminResultsPage({ searchParams }: PageProps<"/adm
                 const cpAbs = (id: string) => (r.splits[id] !== null && r.startMs !== null ? r.startMs + r.splits[id]! : null);
                 return (
                   <tr key={r.code} className="align-middle hover:bg-sand/40">
-                    <td className="px-3 py-2 font-display text-lg font-bold text-ink/60">{r.rank ?? "–"}</td>
+                    <td className={`px-3 py-2 font-display text-lg font-bold ${r.rank ? "text-ink" : "text-ink/45"}`} title={r.rank ? "Peringkat resmi" : r.position ? "Posisi sementara (masih di jalur)" : undefined}>{r.rank ?? r.position ?? "–"}</td>
                     <td className="px-3 py-2 font-display text-lg font-bold">{r.bib}</td>
                     <td className="px-3 py-2">
                       <div className="font-medium">{r.name}</div>
