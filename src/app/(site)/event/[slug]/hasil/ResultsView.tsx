@@ -77,21 +77,21 @@ export function ResultsView({ slug, live, categories, checkpoints, results }: Pr
 
       {/* PODIUM */}
       {(podium("L").length > 0 || podium("P").length > 0) && (
-        <div className="mb-6 grid gap-4 md:grid-cols-2">
+        <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
           {(["L", "P"] as const).map((g) =>
             podium(g).length === 0 ? null : (
-              <div key={g} className="card p-5">
+              <div key={g} className="card min-w-0 p-4 sm:p-5">
                 <div className="eyebrow">Juara {g === "L" ? "Putra" : "Putri"}</div>
                 <ol className="mt-3 space-y-2">
                   {podium(g).map((r) => (
                     <li key={r.bib}>
-                      <button onClick={() => setOpen(r)} className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-sand">
-                        <span className={`font-display flex h-9 w-9 items-center justify-center rounded-lg text-lg font-bold ${medal[(r.genderRank ?? 1) - 1]}`}>{r.genderRank}</span>
+                      <button onClick={() => setOpen(r)} className="flex w-full min-w-0 items-center gap-3 rounded-xl p-2 text-left hover:bg-sand">
+                        <span className={`font-display flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg font-bold ${medal[(r.genderRank ?? 1) - 1]}`}>{r.genderRank}</span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold">{r.name}</span>
+                          <span className="line-clamp-2 block break-words font-semibold leading-snug">{r.name}</span>
                           <span className="text-xs text-ink/55">BIB {r.bib}</span>
                         </span>
-                        <span className="font-mono font-semibold">{formatDuration(r.chipMs)}</span>
+                        <span className="shrink-0 font-mono text-sm font-semibold sm:text-base">{formatDuration(r.chipMs)}</span>
                       </button>
                     </li>
                   ))}
