@@ -180,16 +180,30 @@ export type CertDesign = {
   size: number;
   /** Bagian keterangan yang disembunyikan */
   hide?: CertPart[];
+  /** Teks label yang diganti panitia (kosong = pakai bawaan) */
+  labels?: Partial<Record<CertLabel, string>>;
 };
 export const certParts = {
   label: "Label FINISHER / PESERTA",
   category: "Kategori",
   time: "Waktu finish",
-  rank: "Peringkat",
+  rank: "Overall rank",
+  genderRank: "Gender rank",
   pace: "Pace",
   bib: "Nomor BIB",
 } as const;
 export type CertPart = keyof typeof certParts;
+/** Teks label bawaan di sertifikat — bisa diganti panitia */
+export const certLabelDefaults = {
+  finisher: "FINISHER",
+  peserta: "PESERTA",
+  time: "Waktu",
+  rank: "Overall rank",
+  genderRank: "Gender rank",
+  pace: "Pace",
+  bib: "BIB",
+} as const;
+export type CertLabel = keyof typeof certLabelDefaults;
 export const defaultCert: CertDesign = { color: "#1b1530", nameY: 48, detailY: 62, size: 100 };
 
 export type SponsorTier = "utama" | "sponsor" | "partner";

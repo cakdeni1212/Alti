@@ -35,7 +35,8 @@ export default async function CertificatePage({ params }: PageProps<"/event/[slu
     kind: kind ?? "peserta",
     category: r.categoryName,
     time: formatDuration(r.chipMs),
-    rank: r.rank ? `${r.rank}${r.genderRank ? ` (#${r.genderRank} ${r.gender === "L" ? "putra" : "putri"})` : ""}` : undefined,
+    rank: r.rank ? `${r.rank}` : undefined,
+    genderRank: r.genderRank ? `${r.genderRank} (${r.gender === "L" ? "putra" : "putri"})` : undefined,
     pace: r.paceSecPerKm ? formatPace(r.paceSecPerKm) : undefined,
     bib: r.bib,
   };

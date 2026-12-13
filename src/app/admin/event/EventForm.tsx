@@ -7,7 +7,7 @@ import { optionalFields, sponsorTiers, type EventItem, type ExtraField, type Opt
 import { shrinkImage, shrinkLogo } from "@/lib/shrink-image";
 import { PaymentEditor, emptyAccount, type PaymentDraft } from "@/components/PaymentEditor";
 import { BibCard } from "@/components/BibCard";
-import { bibParts, certParts, defaultCert, type BibPart, type BibTheme, type CertDesign, type CertPart } from "@/content/site";
+import { bibParts, certLabelDefaults, certParts, defaultCert, type BibPart, type BibTheme, type CertDesign, type CertLabel, type CertPart } from "@/content/site";
 import { CustomCertificate } from "@/components/Certificate";
 
 type Cat = {
@@ -742,21 +742,44 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
               </div>
               <div>
                 <span className="label">Keterangan yang ditulis</span>
-                <div className="grid gap-1.5 sm:grid-cols-3">
-                  {(Object.entries(certParts) as [CertPart, string][]).map(([part, label]) => (
-                    <label key={part} className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 accent-ember"
-                        checked={!(cert.hide ?? []).includes(part)}
-                        onChange={(e) => {
-                          const hide = cert.hide ?? [];
-                          setC({ hide: e.target.checked ? hide.filter((x) => x !== part) : [...hide, part] });
-                        }}
-                      />
-                      {label}
-                    </label>
-                  ))}
+                <p className="mb-2 text-xs text-ink/55">Centang = tampil. Teks label bisa diganti (mis. &quot;Waktu&quot; → &quot;Finish time&quot;). Kosongkan untuk pakai bawaan.</p>
+                <div className="space-y-2">
+                  {(Object.entries(certParts) as [CertPart, string][]).map(([part, title]) => {
+                    const shown = !(cert.hide ?? []).includes(part);
+                    const keys: CertLabel[] = part === "label" ? ["finisher", "peserta"] : part === "category" ? [] : [part];
+                    return (
+                      <div key={part} className="flex flex-wrap items-center gap-2 rounded-xl border border-ink/10 px-3 py-2">
+                        <label className="flex min-w-[9rem] items-center gap-2 text-sm font-medium">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 accent-ember"
+                            checked={shown}
+                            onChange={(e) => {
+                              const hide = cert.hide ?? [];
+                              setC({ hide: e.target.checked ? hide.filter((x) => x !== part) : [...hide, part] });
+                            }}
+                          />
+                          {title}
+                        </label>
+                        {keys.length === 0 ? (
+                          <span className="text-xs text-ink/45">nama kategori otomatis</span>
+                        ) : (
+                          keys.map((k) => (
+                            <input
+                              key={k}
+                              disabled={!shown}
+                              aria-label={`Teks label ${k}`}
+                              className="input min-w-0 flex-1 py-1.5 text-sm disabled:opacity-40"
+                              maxLength={40}
+                              placeholder={certLabelDefaults[k]}
+                              value={cert.labels?.[k] ?? ""}
+                              onChange={(e) => setC({ labels: { ...cert.labels, [k]: e.target.value } })}
+                            />
+                          ))
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -769,7 +792,8 @@ export function EventForm({ event, lockedCategoryIds = [] }: { event?: EventItem
                   kind: "finisher",
                   category: cats[0]?.name || "Kategori",
                   time: "05:12:33",
-                  rank: "3 (#2 putra)",
+                  rank: "3",
+                  genderRank: "2 (putra)",
                   pace: "8:55 /km",
                   bib: `${(f.bibPrefix || f.title.trim()[0] || "A").toUpperCase()}001`,
                 }}

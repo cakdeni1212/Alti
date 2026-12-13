@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { CertDesign, CertPart } from "@/content/site";
+import { certLabelDefaults, type CertDesign, type CertLabel, type CertPart } from "@/content/site";
 
 export type CertData = {
   name: string;
@@ -9,21 +9,25 @@ export type CertData = {
   category: string;
   time?: string;
   rank?: string;
+  genderRank?: string;
   pace?: string;
   bib?: string;
 };
 
 /** Baris teks keterangan di bawah nama (dipakai tampilan HTML & gambar PNG) */
-export function certLines(d: CertData, hide: CertPart[] = []) {
+export function certLines(d: CertData, design: Pick<CertDesign, "hide" | "labels"> = {}) {
+  const hide = design.hide ?? [];
   const on = (p: CertPart) => !hide.includes(p);
-  const line1 = [on("label") && (d.kind === "finisher" ? "FINISHER" : "PESERTA"), on("category") && d.category.toUpperCase()]
+  const L = (k: CertLabel) => design.labels?.[k]?.trim() || certLabelDefaults[k];
+  const line1 = [on("label") && (d.kind === "finisher" ? L("finisher") : L("peserta")), on("category") && d.category.toUpperCase()]
     .filter(Boolean)
     .join("  ·  ");
   const line2 = [
-    d.kind === "finisher" && on("time") && d.time && `Waktu ${d.time}`,
-    d.kind === "finisher" && on("rank") && d.rank && `Peringkat ${d.rank}`,
-    d.kind === "finisher" && on("pace") && d.pace && `Pace ${d.pace}`,
-    on("bib") && d.bib && `BIB ${d.bib}`,
+    d.kind === "finisher" && on("time") && d.time && `${L("time")} ${d.time}`,
+    d.kind === "finisher" && on("rank") && d.rank && `${L("rank")} ${d.rank}`,
+    d.kind === "finisher" && on("genderRank") && d.genderRank && `${L("genderRank")} ${d.genderRank}`,
+    d.kind === "finisher" && on("pace") && d.pace && `${L("pace")} ${d.pace}`,
+    on("bib") && d.bib && `${L("bib")} ${d.bib}`,
   ]
     .filter(Boolean)
     .join("   ·   ");
@@ -38,7 +42,7 @@ const SIZE = { name: 5.6, line1: 2.0, line2: 1.7, gap: 3.0 }; // satuan: % lebar
 /** Sertifikat dengan gambar desain panitia (rasio A4 mendatar) */
 export function CustomCertificate({ design, data, className = "" }: { design: CertDesign; data: CertData; className?: string }) {
   const k = design.size / 100;
-  const lines = certLines(data, design.hide);
+  const lines = certLines(data, design);
   return (
     <div
       className={`cert-card relative aspect-[297/210] w-full overflow-hidden bg-white [container-type:inline-size] ${className}`}
@@ -113,7 +117,7 @@ async function renderCanvas(design: CertDesign, data: CertData): Promise<HTMLCan
   }
   g.fillText(data.name.toUpperCase(), W / 2, (design.nameY / 100) * H);
 
-  const lines = certLines(data, design.hide);
+  const lines = certLines(data, design);
   const lh = SIZE.gap * k * cq;
   let y = (design.detailY / 100) * H - ((lines.length - 1) * lh) / 2;
   lines.forEach((l, i) => {

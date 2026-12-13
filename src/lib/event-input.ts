@@ -1,5 +1,5 @@
 import "server-only";
-import { bibParts, certParts, defaultCert, optionalFields, sponsorTiers, type BibPart, type CertPart, type Category, type EventItem, type ExtraField, type OptionalField } from "@/content/site";
+import { bibParts, certLabelDefaults, certParts, defaultCert, optionalFields, sponsorTiers, type BibPart, type CertLabel, type CertPart, type Category, type EventItem, type ExtraField, type OptionalField } from "@/content/site";
 import { tanggal } from "@/lib/format";
 import { cleanPayment } from "@/lib/payment";
 
@@ -44,6 +44,12 @@ function cleanCert(v: unknown): EventItem["certificate"] {
   const bg = txt(d.bg, 300);
   const color = typeof d.color === "string" && /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : defaultCert.color;
   const hide = (Array.isArray(d.hide) ? d.hide : []).filter((x): x is CertPart => typeof x === "string" && x in certParts);
+  const labels: Partial<Record<CertLabel, string>> = {};
+  if (d.labels && typeof d.labels === "object")
+    for (const [k, v] of Object.entries(d.labels as Record<string, unknown>)) {
+      const t = txt(v, 40);
+      if (k in certLabelDefaults && t) labels[k as CertLabel] = t;
+    }
   return {
     ...(/^(\/|https:\/\/)/.test(bg) ? { bg } : {}),
     color,
@@ -51,6 +57,7 @@ function cleanCert(v: unknown): EventItem["certificate"] {
     detailY: clamp(d.detailY, 5, 95, defaultCert.detailY),
     size: clamp(d.size, 60, 160, 100),
     ...(hide.length ? { hide } : {}),
+    ...(Object.keys(labels).length ? { labels } : {}),
   };
 }
 
