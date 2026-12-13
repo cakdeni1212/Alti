@@ -87,7 +87,7 @@ export default async function CertificatePage({ params }: PageProps<"/event/[slu
             {finished ? <div className="grid w-full max-w-[80%] grid-cols-4 divide-x divide-white/25 rounded-xl bg-black/25 py-[2%]">
               <Cell label="BIB" value={r.bib} />
               <Cell label="Waktu" value={formatDuration(r.chipMs)} />
-              <Cell label="Peringkat" value={r.rank ? `${r.rank}` : "-"} sub={r.genderRank ? `#${r.genderRank} ${r.gender === "L" ? "putra" : "putri"}` : ""} />
+              <Cell label="Overall rank" value={r.rank ? `${r.rank}` : "-"} sub={r.genderRank ? `gender rank #${r.genderRank} ${r.gender === "L" ? "putra" : "putri"}` : ""} />
               <Cell label="Pace" value={formatPace(r.paceSecPerKm)} />
             </div> : <div className="rounded-xl bg-black/25 px-[4%] py-[1.5%]"><Cell label="BIB" value={r.bib} /></div>}
           </div>

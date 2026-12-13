@@ -56,6 +56,8 @@ export function ResultsView({ slug, live, categories, checkpoints, results }: Pr
   }, [inCat, q, gender, status]);
 
   const count = (s: ResultStatus) => inCat.filter((r) => r.status === s).length;
+  const finishedCount = inCat.filter((r) => r.rank).length;
+  const finishedBy = { L: inCat.filter((r) => r.rank && r.gender === "L").length, P: inCat.filter((r) => r.rank && r.gender === "P").length };
   const podium = (g: "L" | "P") => inCat.filter((r) => r.gender === g && r.genderRank && r.genderRank <= 3);
   const shown = filtered.slice(0, page * PER);
 
@@ -165,8 +167,13 @@ export function ResultsView({ slug, live, categories, checkpoints, results }: Pr
               </div>
               <span className={`chip shrink-0 ${statusCls[open.status]}`}>{statusLabelResult[open.status]}</span>
             </div>
-            <div className="mt-5 grid grid-cols-3 divide-x divide-ink/10 rounded-2xl bg-sand py-4 text-center">
-              <Stat label="Peringkat" value={open.rank ? `${open.rank}` : "–"} sub={open.genderRank ? `#${open.genderRank} ${open.gender === "L" ? "putra" : "putri"}` : ""} />
+            <div className="mt-5 grid grid-cols-2 gap-2 text-center">
+              <Stat label="Overall rank" value={open.rank ? `${open.rank}` : "–"} sub={open.rank ? `dari ${finishedCount} finisher` : "belum finish"} />
+              <Stat
+                label="Gender rank"
+                value={open.genderRank ? `${open.genderRank}` : "–"}
+                sub={open.genderRank ? `${open.gender === "L" ? "putra" : "putri"} · dari ${finishedBy[open.gender]}` : open.gender === "L" ? "putra" : "putri"}
+              />
               <Stat label="Waktu" value={formatDuration(open.chipMs)} />
               <Stat label="Pace" value={formatPace(open.paceSecPerKm)} />
             </div>
@@ -215,7 +222,7 @@ function lastCp(r: R, cps: { id: string; name: string }[]) {
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="px-2">
+    <div className="rounded-2xl bg-sand px-3 py-3">
       <div className="text-[10px] font-semibold uppercase tracking-wider text-ink/50">{label}</div>
       <div className="font-display mt-1 text-2xl font-bold">{value}</div>
       {sub && <div className="text-xs text-ink/50">{sub}</div>}
