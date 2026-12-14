@@ -185,11 +185,15 @@ function save(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** Simpan file: di HP pakai menu bagikan bawaan (Simpan ke Foto/File), selain itu unduh biasa */
+/**
+ * Simpan file. iPhone/iPad: menu bagikan bawaan (ada "Simpan ke Foto"/"Simpan ke File").
+ * Android & laptop: unduh biasa — menu bagikan Android tidak punya opsi simpan, dan
+ * aplikasi tujuan (Drive/Files/Galeri) sering gagal memuat file dari situ.
+ */
 async function saveOrShare(blob: Blob, filename: string) {
   const file = new File([blob], filename, { type: blob.type });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-  if (isTouch() && nav.canShare?.({ files: [file] })) {
+  if (isIOS() && nav.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: filename });
       return;
@@ -200,6 +204,9 @@ async function saveOrShare(blob: Blob, filename: string) {
   save(blob, filename);
 }
 
+const isIOS = () =>
+  typeof navigator !== "undefined" &&
+  (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1));
 const isTouch = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 /** Browser di dalam aplikasi (WA, IG, FB, TikTok, Line) — sering tidak bisa mengunduh file */
 const inAppBrowser = () => typeof navigator !== "undefined" && /FBAN|FBAV|Instagram|Line\/|WhatsApp|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent);
@@ -292,7 +299,10 @@ export function DownloadCertButtons({ design, data, filename }: { design: CertDe
             <h2 className="text-2xl font-bold">Sertifikat siap ✓</h2>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={ready.preview} alt="Sertifikat" className="mt-3 w-full rounded-xl shadow" />
-            <p className="mt-2 text-xs text-ink/55">Kalau tombol di bawah tidak jalan: <b>tekan lama gambar di atas → Simpan gambar</b>.</p>
+            <p className="mt-2 text-xs text-ink/55">
+              {isIOS() ? "Pilih “Simpan ke Foto” / “Simpan ke File”." : "File tersimpan di folder Download (cek notifikasi)."} Kalau tombol di bawah tidak jalan:{" "}
+              <b>tekan lama gambar di atas → Simpan gambar</b>.
+            </p>
             <div className="mt-4 grid gap-2">
               <button type="button" onClick={() => saveOrShare(ready.jpg, `${filename}.jpg`)} className="btn-primary">
                 🖼 Simpan gambar
