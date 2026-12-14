@@ -39,7 +39,7 @@ export default async function CrewCertificatePage({ params }: PageProps<"/event/
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href={`/event/${slug}`} className="text-sm text-ink/60 hover:text-ink">← {event.title}</Link>
         {design ? (
-          <DownloadCertButtons design={design} data={data} filename={`Sertifikat-${event.slug}-${m.role}-${m.name}`.replace(/[^\w-]+/g, "-")} />
+          <DownloadCertButtons design={design} data={data} filename={`Sertifikat-${event.slug}-${m.role}-${m.name}`.replace(/[^\w-]+/g, "-")} fileUrl={`/event/${slug}/sertifikat/${m.id}/file`} />
         ) : (
           <PrintButton label="⬇ Simpan PDF / Cetak" />
         )}

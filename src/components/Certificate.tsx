@@ -1,46 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { certLabelDefaults, type CertDesign, type CertLabel, type CertPart } from "@/content/site";
+import { useState, useSyncExternalStore } from "react";
+import type { CertDesign } from "@/content/site";
+import { certLines, jpegToPdfBytes, nameFit, SIZE, type CertData } from "@/lib/cert";
 
-export type CertData = {
-  name: string;
-  kind: "finisher" | "peserta" | "crew";
-  /** Untuk kind "crew": peran (Sweeper, Marshal, …) — menggantikan label FINISHER */
-  role?: string;
-  category: string;
-  time?: string;
-  rank?: string;
-  genderRank?: string;
-  pace?: string;
-  bib?: string;
-};
-
-/** Baris teks keterangan di bawah nama (dipakai tampilan HTML & gambar PNG) */
-export function certLines(d: CertData, design: Pick<CertDesign, "hide" | "labels"> = {}) {
-  const hide = design.hide ?? [];
-  const on = (p: CertPart) => !hide.includes(p);
-  const L = (k: CertLabel) => design.labels?.[k]?.trim() || certLabelDefaults[k];
-  if (d.kind === "crew") return [[(d.role || "Panitia").toUpperCase(), d.category.toUpperCase()].filter(Boolean).join("  ·  ")];
-  const line1 = [on("label") && (d.kind === "finisher" ? L("finisher") : L("peserta")), on("category") && d.category.toUpperCase()]
-    .filter(Boolean)
-    .join("  ·  ");
-  const line2 = [
-    d.kind === "finisher" && on("time") && d.time && `${L("time")} ${d.time}`,
-    d.kind === "finisher" && on("rank") && d.rank && `${L("rank")} ${d.rank}`,
-    d.kind === "finisher" && on("genderRank") && d.genderRank && `${L("genderRank")} ${d.genderRank}`,
-    d.kind === "finisher" && on("pace") && d.pace && `${L("pace")} ${d.pace}`,
-    on("bib") && d.bib && `${L("bib")} ${d.bib}`,
-  ]
-    .filter(Boolean)
-    .join("   ·   ");
-  return [line1, line2].filter(Boolean);
-}
-
-/** Nama panjang otomatis diperkecil supaya muat satu baris */
-const nameFit = (name: string) => Math.min(1, 24 / Math.max(name.length, 1));
-
-const SIZE = { name: 5.6, line1: 2.0, line2: 1.7, gap: 3.0 }; // satuan: % lebar sertifikat
+export { certLines, type CertData } from "@/lib/cert";
 
 /** Sertifikat dengan gambar desain panitia (rasio A4 mendatar) */
 export function CustomCertificate({ design, data, className = "" }: { design: CertDesign; data: CertData; className?: string }) {
@@ -141,37 +105,8 @@ async function renderCanvas(design: CertDesign, data: CertData, W = 3508): Promi
 const toBlob = (c: HTMLCanvasElement, type: string, q?: number) =>
   new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Gagal membuat gambar"))), type, q));
 
-/** PDF satu halaman A4 mendatar berisi satu gambar JPEG (tanpa library) */
 async function jpegToPdf(jpeg: Blob, w: number, h: number): Promise<Blob> {
-  const img = new Uint8Array(await jpeg.arrayBuffer());
-  const enc = new TextEncoder();
-  const parts: Uint8Array[] = [];
-  const offsets: number[] = [];
-  let len = 0;
-  const push = (b: Uint8Array | string) => {
-    const u = typeof b === "string" ? enc.encode(b) : b;
-    parts.push(u);
-    len += u.length;
-  };
-  const obj = (n: number, body: string) => {
-    offsets[n] = len;
-    push(`${n} 0 obj\n${body}\nendobj\n`);
-  };
-  const PW = 842, PH = 595; // A4 landscape (pt)
-  const content = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
-  push("%PDF-1.4\n");
-  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
-  obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
-  offsets[4] = len;
-  push(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`);
-  push(img);
-  push("\nendstream\nendobj\n");
-  obj(5, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
-  const xref = len;
-  push(`xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`);
-  push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
-  return new Blob(parts as BlobPart[], { type: "application/pdf" });
+  return new Blob([jpegToPdfBytes(new Uint8Array(await jpeg.arrayBuffer()), w, h) as BlobPart], { type: "application/pdf" });
 }
 
 function save(blob: Blob, filename: string) {
@@ -207,6 +142,7 @@ async function saveOrShare(blob: Blob, filename: string) {
 const isIOS = () =>
   typeof navigator !== "undefined" &&
   (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1));
+const noop = () => () => {};
 const isTouch = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 /** Browser di dalam aplikasi (WA, IG, FB, TikTok, Line) — sering tidak bisa mengunduh file */
 const inAppBrowser = () => typeof navigator !== "undefined" && /FBAN|FBAV|Instagram|Line\/|WhatsApp|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent);
@@ -221,7 +157,12 @@ const blobToDataUrl = (b: Blob) =>
 
 type Ready = { jpg: Blob; w: number; h: number; preview: string; pdf?: Blob };
 
-export function DownloadCertButtons({ design, data, filename }: { design: CertDesign; data: CertData; filename: string }) {
+export function DownloadCertButtons({ design, data, filename, fileUrl }: { design: CertDesign; data: CertData; filename: string; fileUrl: string }) {
+  // Android & HP lain (selain iPhone): unduh file yang dibuat di server lewat link biasa —
+  // tidak bergantung memori HP / dukungan browser (juga jalan di browser dalam WA/IG).
+  const nonIosPhone = useSyncExternalStore(noop, () => isTouch() && !isIOS(), () => false);
+  const [forceServer, setServerMode] = useState(false);
+  const serverMode = nonIosPhone || forceServer;
   const [busy, setBusy] = useState<"" | "pdf" | "jpg">("");
   const [err, setErr] = useState("");
   const [ready, setReady] = useState<Ready | null>(null);
@@ -273,13 +214,29 @@ export function DownloadCertButtons({ design, data, filename }: { design: CertDe
         else save(await pdfOf(r), `${filename}.pdf`);
       } else await pdfOf(r);
     } catch {
-      setErr("Gagal membuat file. Coba buka link ini di Chrome / Safari.");
+      setServerMode(true);
+      setErr("Browser ini gagal membuat file — pakai tombol unduh di atas (dibuat di server).");
     } finally {
       setBusy("");
     }
   };
 
   const showPanel = ready && isTouch();
+
+  if (serverMode)
+    return (
+      <div className="flex flex-col items-end gap-1">
+        <div className="flex flex-wrap gap-2">
+          <a href={`${fileUrl}?f=pdf`} download={`${filename}.pdf`} className="btn-primary" onClick={() => setErr("")}>
+            ⬇ Download PDF
+          </a>
+          <a href={`${fileUrl}?f=jpg`} download={`${filename}.jpg`} className="btn-ghost" onClick={() => setErr("")}>
+            ⬇ Gambar (JPG)
+          </a>
+        </div>
+        <span className="text-xs text-ink/55">{err || "Tunggu ±10 detik, file masuk ke folder Download (cek notifikasi)."}</span>
+      </div>
+    );
 
   return (
     <div className="flex flex-col items-end gap-1">
@@ -329,6 +286,11 @@ export function DownloadCertButtons({ design, data, filename }: { design: CertDe
                 .
               </div>
             )}
+            <p className="mt-3 text-center text-xs text-ink/55">
+              Masih gagal?{" "}
+              <a href={`${fileUrl}?f=pdf`} className="font-semibold underline">unduh PDF dari server</a> ·{" "}
+              <a href={`${fileUrl}?f=jpg`} className="font-semibold underline">gambar</a>
+            </p>
             <button type="button" onClick={() => setReady(null)} className="mt-3 w-full text-sm text-ink/50">Tutup</button>
           </div>
         </div>

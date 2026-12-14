@@ -47,7 +47,7 @@ export default async function CertificatePage({ params }: PageProps<"/event/[slu
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href={`/event/${slug}/hasil`} className="text-sm text-ink/60 hover:text-ink">← Hasil lomba</Link>
         {kind && (design ? (
-          <DownloadCertButtons design={design} data={data} filename={`Sertifikat-${event.slug}-${r.bib}`} />
+          <DownloadCertButtons design={design} data={data} filename={`Sertifikat-${event.slug}-${r.bib}`} fileUrl={`/event/${slug}/hasil/${r.bib}/file`} />
         ) : (
           <PrintButton label="⬇ Simpan PDF / Cetak" />
         ))}
