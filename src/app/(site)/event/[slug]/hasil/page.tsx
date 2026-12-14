@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { computeResults, gunTimes } from "@/lib/results";
 import { tanggal } from "@/lib/format";
 import { ResultsView } from "./ResultsView";
+import { tracks } from "@/content/tracks";
 
 export const dynamic = "force-dynamic";
 
@@ -52,10 +53,14 @@ export default async function ResultsPage({ params }: PageProps<"/event/[slug]/h
             {event.categories.map((c) => `${c.name} · ${c.distanceKm} km${c.cutoffHours ? ` · COT ${c.cutoffHours} jam` : ""}`).join("  |  ")}
             {gun["*"] && ` · Gun start ${new Date(gun["*"]).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta" })}`}
           </p>
+          {tracks[slug] && (
+            <Link href={`/event/${slug}/replay`} className="btn mt-5 bg-white text-ink hover:bg-sand">▶ Race replay</Link>
+          )}
         </div>
       </section>
       <ResultsView
         slug={slug}
+        replay={!!tracks[slug]}
         live={!official}
         categories={event.categories.map((c) => ({ id: c.id, name: c.name }))}
         checkpoints={(event.timing?.checkpoints ?? []).map((c) => ({ id: c.id, name: c.name, km: c.km }))}

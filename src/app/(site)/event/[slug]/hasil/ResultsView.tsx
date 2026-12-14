@@ -21,13 +21,14 @@ const medal = ["bg-amber-300 text-amber-950", "bg-zinc-200 text-zinc-800", "bg-o
 
 type Props = {
   slug: string;
+  replay?: boolean;
   live: boolean;
   categories: { id: string; name: string }[];
   checkpoints: { id: string; name: string; km?: string }[];
   results: R[];
 };
 
-export function ResultsView({ slug, live, categories, checkpoints, results }: Props) {
+export function ResultsView({ slug, replay, live, categories, checkpoints, results }: Props) {
   const router = useRouter();
   const [cat, setCat] = useState(categories[0]?.id ?? "");
   const [q, setQ] = useState("");
@@ -207,6 +208,9 @@ export function ResultsView({ slug, live, categories, checkpoints, results }: Pr
                 <Link href={`/event/${slug}/hasil/${open.bib}`} className="btn-primary flex-1">🏅 Sertifikat</Link>
               )}
             </div>
+            {replay && open.status !== "DNS" && open.status !== "NOT_STARTED" && (
+              <Link href={`/event/${slug}/replay?bib=${open.bib}`} className="btn-ghost mt-2 w-full">▶ Lihat replay saya</Link>
+            )}
             <button onClick={() => setOpen(null)} className="mt-3 w-full text-sm text-ink/50">Tutup</button>
           </div>
         </div>
