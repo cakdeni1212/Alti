@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { raceDayReached, resultsOfficial, resultsVisible } from "@/content/site";
+import { crewRoles, raceDayReached, resultsOfficial, resultsVisible } from "@/content/site";
 import { tanggal } from "@/lib/format";
 import { requireAdmin } from "@/lib/auth";
 import { getAllEvents } from "@/lib/events";
 import { db } from "@/lib/db";
 import { computeResults, formatDuration, gunTimes, statusLabelResult, type ResultStatus } from "@/lib/results";
 import {
+  addCrewAction,
   assignBibsAction,
+  deleteCrewAction,
   deleteTimingAction,
   saveRunnerResultAction,
   setGunAction,
@@ -14,6 +16,7 @@ import {
 } from "@/app/actions";
 import { AdminBar } from "../AdminBar";
 import { EventSelect } from "../EventSelect";
+import { CrewShare } from "./CrewShare";
 
 export const dynamic = "force-dynamic";
 
@@ -243,6 +246,55 @@ export default async function AdminResultsPage({ searchParams }: PageProps<"/adm
                     <input type="hidden" name="id" value={t.id} />
                     <input type="hidden" name="slug" value={event.slug} />
                     <button className="text-xs text-red-600 hover:underline">Hapus</button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* PANITIA / SWEEPER */}
+        <section id="panitia" className="card mt-6 p-5">
+          <h2 className="text-xl font-bold">Sertifikat panitia / sweeper</h2>
+          <p className="mt-1 text-sm text-ink/60">
+            Untuk sweeper, marshal, medis, dll. Mereka <b>tidak</b> masuk hasil lomba — hanya dapat e-sertifikat dengan desain yang sama (label FINISHER diganti perannya).
+          </p>
+          <form action={addCrewAction} className="mt-4 grid gap-3 md:grid-cols-[1fr_220px]">
+            <input type="hidden" name="slug" value={event.slug} />
+            <label className="block">
+              <span className="label">Nama (satu per baris)</span>
+              <textarea name="names" required rows={4} className="input" placeholder={"Budi Santoso\nAgus Wijaya\n…"} />
+            </label>
+            <div className="space-y-3">
+              <label className="block">
+                <span className="label">Peran</span>
+                <input name="role" list="crew-roles" defaultValue="Sweeper" maxLength={40} className="input" />
+                <datalist id="crew-roles">{crewRoles.map((x) => <option key={x} value={x} />)}</datalist>
+              </label>
+              <label className="block">
+                <span className="label">Kategori (opsional)</span>
+                <select name="category" className="input" defaultValue="">
+                  <option value="">– Semua / tidak ditulis –</option>
+                  {event.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <button className="btn-primary w-full">Tambah</button>
+            </div>
+          </form>
+          {(event.crew ?? []).length > 0 && (
+            <ul className="mt-5 divide-y divide-ink/5 text-sm">
+              {(event.crew ?? []).map((m) => (
+                <li key={m.id} className="flex flex-wrap items-center gap-2 py-2">
+                  <span className="min-w-0 flex-1">
+                    <b>{m.name}</b>
+                    <span className="text-ink/50"> · {m.role}{m.category ? ` · ${event.categories.find((c) => c.id === m.category)?.name ?? ""}` : ""}</span>
+                  </span>
+                  <Link href={`/event/${event.slug}/sertifikat/${m.id}`} target="_blank" className="rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-ink/15 hover:bg-sand">Lihat ↗</Link>
+                  <CrewShare path={`/event/${event.slug}/sertifikat/${m.id}`} text={`Halo ${m.name}, terima kasih sudah bertugas sebagai ${m.role} di ${event.title} 🙏 Ini e-sertifikatnya:`} />
+                  <form action={deleteCrewAction}>
+                    <input type="hidden" name="slug" value={event.slug} />
+                    <input type="hidden" name="id" value={m.id} />
+                    <button className="px-2 text-xs text-red-600 hover:underline">Hapus</button>
                   </form>
                 </li>
               ))}

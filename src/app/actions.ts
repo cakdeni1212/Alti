@@ -462,6 +462,8 @@ export async function saveEventAction(_prev: EventFormState, fd: FormData): Prom
   if (!event) return { error: "Periksa kembali isian event.", errors };
   // pengaturan halaman hasil dikelola di Admin → Hasil
   if (existing?.results) event.results = existing.results;
+  // daftar panitia/sweeper juga dikelola di Admin → Hasil
+  if (existing?.crew) event.crew = existing.crew;
   // BIB prefix tidak boleh diganti jika sudah ada BIB terbit
   if (existing && (existing.bibPrefix ?? "") !== (event.bibPrefix ?? "")) {
     const issued = (await db.list(existing.slug)).some((r) => r.bib);
@@ -866,4 +868,42 @@ export async function updateRegistrationAction(_prev: EditRegState, fd: FormData
   revalidatePath(`/event/${r.event_slug}/hasil/${r.bib ?? ""}`);
   revalidatePath("/admin");
   redirect(`/admin/${encodeURIComponent(code)}?diedit=1`);
+}
+
+/* ---------- Panitia / sweeper (e-sertifikat) ---------- */
+
+export async function addCrewAction(fd: FormData) {
+  await requireAdmin();
+  const event = await getEventBySlug(str(fd, "slug"), true);
+  if (!event) return;
+  const role = str(fd, "role").replace(/\s+/g, " ").trim().slice(0, 40) || "Sweeper";
+  const catId = str(fd, "category");
+  const category = event.categories.some((c) => c.id === catId) ? catId : undefined;
+  const names = str(fd, "names")
+    .split(/\r?\n/)
+    // buang nomor urut / bullet hasil copy dari WA: "1. Budi", "- Budi"
+    .map((n) => n.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").replace(/\s+/g, " ").trim().slice(0, 80))
+    .filter(Boolean);
+  const cur = event.crew ?? [];
+  const seen = new Set(cur.map((c) => `${c.name.toLowerCase()}|${c.role.toLowerCase()}`));
+  const add = [];
+  for (const name of names) {
+    const key = `${name.toLowerCase()}|${role.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    add.push({ id: randomUUID().replace(/-/g, "").slice(0, 10), name, role, ...(category ? { category } : {}) });
+  }
+  if (!add.length) return;
+  await db.saveEvent({ ...event, crew: [...cur, ...add].slice(0, 300) });
+  revalidatePath("/admin/hasil");
+}
+
+export async function deleteCrewAction(fd: FormData) {
+  await requireAdmin();
+  const event = await getEventBySlug(str(fd, "slug"), true);
+  if (!event) return;
+  const id = str(fd, "id");
+  await db.saveEvent({ ...event, crew: (event.crew ?? []).filter((c) => c.id !== id) });
+  revalidatePath("/admin/hasil");
+  revalidatePath(`/event/${event.slug}/sertifikat/${id}`);
 }

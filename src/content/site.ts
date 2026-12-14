@@ -204,6 +204,9 @@ export const certLabelDefaults = {
   bib: "BIB",
 } as const;
 export type CertLabel = keyof typeof certLabelDefaults;
+/** Panitia (sweeper, marshal, dll.) yang mendapat e-sertifikat — bukan peserta, tidak ikut hasil */
+export type CrewMember = { id: string; name: string; role: string; category?: string };
+export const crewRoles = ["Sweeper", "Marshal", "Medis", "Fotografer", "Panitia"];
 export const defaultCert: CertDesign = { color: "#1b1530", nameY: 48, detailY: 62, size: 100 };
 
 export type SponsorTier = "utama" | "sponsor" | "partner";
@@ -259,6 +262,8 @@ export type EventItem = {
   payment?: PaymentInfo;
   /** Desain e-sertifikat (kosong = template bawaan) */
   certificate?: CertDesign;
+  /** Panitia / sweeper yang mendapat sertifikat (dikelola di Admin → Hasil) */
+  crew?: CrewMember[];
   /** Pesan untuk peserta setelah pembayaran diverifikasi (kosong = teks bawaan) */
   paidMessage?: { title?: string; body?: string };
   /** Sponsor & partner event (tampil di halaman event & BIB) */

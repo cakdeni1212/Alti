@@ -5,7 +5,9 @@ import { certLabelDefaults, type CertDesign, type CertLabel, type CertPart } fro
 
 export type CertData = {
   name: string;
-  kind: "finisher" | "peserta";
+  kind: "finisher" | "peserta" | "crew";
+  /** Untuk kind "crew": peran (Sweeper, Marshal, …) — menggantikan label FINISHER */
+  role?: string;
   category: string;
   time?: string;
   rank?: string;
@@ -19,6 +21,7 @@ export function certLines(d: CertData, design: Pick<CertDesign, "hide" | "labels
   const hide = design.hide ?? [];
   const on = (p: CertPart) => !hide.includes(p);
   const L = (k: CertLabel) => design.labels?.[k]?.trim() || certLabelDefaults[k];
+  if (d.kind === "crew") return [[(d.role || "Panitia").toUpperCase(), d.category.toUpperCase()].filter(Boolean).join("  ·  ")];
   const line1 = [on("label") && (d.kind === "finisher" ? L("finisher") : L("peserta")), on("category") && d.category.toUpperCase()]
     .filter(Boolean)
     .join("  ·  ");
